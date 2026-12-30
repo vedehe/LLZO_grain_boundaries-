@@ -1,0 +1,18 @@
+"""
+Growth speed of the net-like dendrite against Wang et al. 2021, Fig. 4: table and results/step5_speed.png
+Charge balance gives the speed limit: a net that fills a share f of the volume and takes ALL the current grows at v = i V_Li / (F f).
+"""
+import os, sys, glob; H = os.path.dirname(os.path.abspath(__file__)); R = os.path.join(H, '..', 'results'); sys.path.insert(0, os.path.join(H, '..'))
+import numpy as np, matplotlib, parameters as P; matplotlib.use('Agg'); import matplotlib.pyplot as plt
+plt.rcParams.update({'font.size': 10, 'axes.spines.top': False, 'axes.spines.right': False}); PAPER = {.1: 15, .2: 56, .3: 82, .4: 131}; C = {.05: '#b9b7ae', .1: '#86b6ef', .2: '#5598e7', .3: '#256abf', .4: '#0d366b'}; L = 22e-6; rows = []; fig, ax = plt.subplots(1, 3, figsize=(14.5, 4.4))
+for f in sorted(glob.glob(R + '/net_runs/net_*_s*.npz')):
+    o = np.load(f, allow_pickle=True); h = o['hist']; i = round(float(o['i_app']) / 10, 2); z = h[:, 1] * 1e6; s = int(o['seed']); a, b = [h[np.argmax(z >= q), 0] if z.max() >= q else np.nan for q in (5, 17)]; v = 12e3 / (b - a); share = h[:, 8] / (i * 10 * L * L); fill = h[-1, 5] / (L * L * h[-1, 1]); lim = i * 10 * P.V_LI / P.F / fill * 1e9; rows.append((i, s, v, fill, lim))
+    print('%.2f mA/cm2 structure %d: %-13s %5.1f um in %6.0f s | speed %5.1f nm/s, limit %3.0f, paper %3s | dendrite takes %4.1f %% of the current at 10 um, %4.1f %% at the end | fills %.2f %% of the volume | pressure %2.0f MPa' % (i, s, o['why'], z[-1], h[-1, 0], v, lim, PAPER.get(i, '-'), 100 * share[np.argmax(z >= 10)], 100 * share[-1], 100 * fill, h[:, 3].max() / 1e6))
+    if s == 0 and i in PAPER: ax[0].plot(h[:, 0] / 3600, z, color=C[i], lw=2); q = np.argmax(z >= {.4: 6, .3: 14, .2: 11, .1: 10}[i]); ax[0].annotate('%g' % i, (h[q, 0] / 3600, z[q]), xytext=(-18 if i == .4 else 6, -4 if i == .4 else -8), textcoords='offset points', fontsize=9); ax[1].plot(z, 100 * share, color=C[i], lw=2); ax[1].annotate('%g' % i, (z[-1], 100 * share[-1]), xytext=(5, -3), textcoords='offset points', fontsize=9)
+r = np.array(rows); I = np.array(sorted(PAPER)); k = r[:, 1] == 0; m = r[k & np.isin(r[:, 0], I)]; fbar = m[:, 3].mean()
+ax[0].set(xlabel='time (hours)', ylabel='lithium front (µm)', ylim=(0, 21)); ax[0].set_title('a  Steady growth (label: mA/cm²)', loc='left', fontweight='bold', fontsize=11)
+ax[1].set(xlabel='lithium front (µm)', ylabel='share of the current going into the dendrite (%)', ylim=(0, 32), xlim=(0, 21.5)); ax[1].set_title('b  A short dendrite takes little of the current', loc='left', fontweight='bold', fontsize=11)
+q = np.linspace(0, .42, 5); ax[2].plot(q, q * 10 * P.V_LI / P.F / fbar * 1e9, color='#256abf', lw=2, ls=(0, (4, 3))); ax[2].plot(I, [PAPER[i] for i in I], 'k*', ms=12); ax[2].plot(r[:, 0], r[:, 2], 'o', color='#256abf', ms=8)
+ax[2].text(.375, 134, 'measured [W21],\n0.8 to 2 mm thick', ha='right', va='center', fontsize=9); ax[2].text(.27, 33, 'same net, if it took\nall the current', fontsize=9); ax[2].text(.43, 12, 'model, 20 µm thick', ha='right', fontsize=9)
+ax[2].set(xlabel='current (mA/cm²)', ylabel='growth speed (nm/s)', ylim=(0, 145), xlim=(0, .45)); ax[2].set_title('c  Speed against the paper', loc='left', fontweight='bold', fontsize=11); fig.tight_layout(w_pad=2); fig.savefig(R + '/step5_speed.png', dpi=130)
+p = np.polyfit(m[:, 0], m[:, 2], 1); print('line through the model: v = %.1f + %.1f i (zero at %.3f mA/cm2; paper 0.057). paper/model:' % (p[1], p[0], -p[1] / p[0]), [round(PAPER[i] / v, 1) for i, v in zip(m[:, 0], m[:, 2])], '| volume filled in the paper if all charge went into the dendrite: ' + ', '.join('%.2f %%' % (100 * i * 10 * P.V_LI / P.F / (PAPER[i] * 1e-9)) for i in I))

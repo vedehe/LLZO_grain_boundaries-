@@ -1,0 +1,6 @@
+grain_nm structure li_yield_MPa first_crack_h end_h short_circuit li_front_nm broken boundary_share
+197 0 0.7 1.08 1.29 False 152 359 0.72 (events 900)
+197 1 0.7 1.05 1.20 False 147 252 0.70 (events 900)
+88 0 0.7 1.10 1.29 True 437 393 0.73 (events 954)
+88 0 100 0.12 0.24 False 286 379 0.39 (events 900)
+88 2 0.7 1.12 1.34 True 437 352 0.50 (events 1334)

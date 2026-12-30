@@ -1,0 +1,1 @@
+These runs are wrong and are kept only for the record. The side walls of the 2D model were held, which squeezed the crack shut and made the voltages too high. The corrected runs are in growth_wide.zip and growth_wide_more.zip.
