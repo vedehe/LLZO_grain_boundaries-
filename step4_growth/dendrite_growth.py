@@ -13,7 +13,7 @@ A new crack element starts EMPTY and has to be filled by flow and plating, so an
 usage: dendrite_growth.py Gamma_boundary(J/m2) voltage(mV) structure out.npz
 """
 import os, sys, time; H_ = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.join(H_, d) for d in ('..', '../step1_structure', '../step2_physics', '../step3_flaw')]
-import numpy as np, parameters as P, microstructure as M, scipy.sparse as sp
+import numpy as np, parameters as P, run_end, microstructure as M, scipy.sparse as sp
 from generalized_model import splu
 from crack_from_flaw import crosses, flaw_path
 def springs():
@@ -135,7 +135,7 @@ def run(m, volt, flaw=5e-6, size=1., nmax=400, tmax=36000., log=None, path=None,
             else: dt *= .3
             if dt < 1e-13: why = 'time step'; break
         if why == 'time step': break
-        p, vol = pn, vn; t += dt; ext += dx; plated += pl.sum(); steps += 1; li = vol.sum(); wet = p > 0; front = x[e[bk[wet]]][:, :, 1].max() if wet.any() else 0.; tipc = x[e[bk]][:, :, 1].max(); it_el = (ib * ab).sum(); it_cr = pl.sum() / dt / VF
+        p, vol = pn, vn; t += dt; ext += dx; plated += pl.sum(); steps += 1; li = vol.sum(); front = run_end.front(x[e[bk]][:, :, 1].max(1), vol / ell, np.maximum(C @ p, 0), np.c_[I, J], mouth); tipc = x[e[bk]][:, :, 1].max(); it_el = (ib * ab).sum(); it_cr = pl.sum() / dt / VF
         hist.append((t, front, tipc, len(order), p.max(), w.max(), li, ext, plated, it_el, it_cr, r[k], dt))
         if steps % 10 == 0 or r[k] >= .98 and len(order) % 4 == 0: snaps.append((t, bk.copy(), vol / ell, w.copy(), p.copy(), pl / dt / VF / np.maximum(2 * wl, 1e-30)))
         if log and steps % 100 == 0: log('%5d steps %3d breaks  t %.1f s  front %.1f um  tip pressure %.0f MPa  thickest Li %.0f nm  %.0f s' % (steps, len(order), t, front * 1e6, p.max() / 1e6, w.max() * 1e9, time.time() - t0))
@@ -155,4 +155,4 @@ def run(m, volt, flaw=5e-6, size=1., nmax=400, tmax=36000., log=None, path=None,
     return dict(hist=np.array(hist), order=np.array(order), tb=np.array(tb), why=why, n0=int((~alive).sum() - len(order)), snaps=np.array(snaps, dtype=object), bk=bk, phi=phi, secs=time.time() - t0, volt=volt, u=U @ (p * ell), balance=(vol.sum() + ext - plated) / max(plated, 1e-30))
 if __name__ == '__main__':
     g, v, s, out = float(sys.argv[1]), float(sys.argv[2]) / 1e3, int(sys.argv[3]), sys.argv[4]; size = float(sys.argv[5]) if len(sys.argv) > 5 else 1.; m = structure(s, g); o = run(m, v, size=size, log=print); h = o['hist']
-    print('Gamma %.2f, %.0f mV, structure %d: %s after %.0f s, %d breaks, %.0f %% in boundaries, thickest Li %.0f nm, highest pressure %.0f MPa, %.0f %% of the Li plated in the crack was squeezed back out; Li balance error %.0e; %.0f s, %d steps' % (g, v * 1e3, s, o['why'], h[-1, 0], len(o['order']), 100 * m['egb'][o['order']].mean() if len(o['order']) else 0, h[:, 5].max() * 1e9, h[:, 4].max() / 1e6, 100 * h[-1, 7] / h[-1, 8], o['balance'], o['secs'], len(h))); np.savez(out, gamma=g, seed=s, **o)
+    print('Gamma %.2f, %.0f mV, structure %d: %s after %.0f s, %d breaks, %.0f %% in boundaries, thickest Li %.0f nm, highest pressure %.0f MPa, %.0f %% of the Li plated in the crack was squeezed back out; Li balance error %.0e; %.0f s, %d steps' % (g, v * 1e3, s, run_end.WORDS[run_end.ended(o['why'], h, len(o['order']))], h[-1, 0], len(o['order']), 100 * m['egb'][o['order']].mean() if len(o['order']) else 0, h[:, 5].max() * 1e9, h[:, 4].max() / 1e6, 100 * h[-1, 7] / h[-1, 8], o['balance'], o['secs'], len(h))); np.savez(out, gamma=g, seed=s, **o)

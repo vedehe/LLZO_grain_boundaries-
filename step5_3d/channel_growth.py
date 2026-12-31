@@ -6,7 +6,7 @@ Step 5b. Li growing through the open channels of real grain boundaries at consta
   assumed            how many boundaries hold channels (`open_`) and how many links of the net are missing (`miss`)
   calculated         which way Li goes and when, how full the channels are, pressure, creep of Li, plating current, current focusing, flow back to the electrode
 Equations: charge balance on a grid, constant total current; plating slowed by pressure; Li conserved; Li creeps (LePage 2019); boundary faces give elastically.  The faces do NOT crack here: the stress is reported so this can be checked.
-usage: channel_growth.py current(mA/cm2) seed out.npz [open] [miss] [thickness_nm]
+usage: channel_growth.py current(mA/cm2) seed out.npz [open] [miss] [thickness_nm]      environment: ENTER=any or ENTER=dead starts from any channel or from a dead end
 """
 import os, sys, time; H_ = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [H_, os.path.join(H_, '..')]
 import numpy as np, scipy.sparse as sp, parameters as P, net_dendrite as N; from scipy.sparse.linalg import splu, cg; from scipy.spatial import cKDTree
@@ -33,18 +33,20 @@ def N_segdist(x, q):
     b = np.full(len(x), np.inf)
     for a, c in zip(q, np.roll(q, -1, 0)): t = c - a; s = np.clip((x - a) @ t / (t @ t), 0, 1); b = np.minimum(b, np.linalg.norm(x - a - s[:, None] * t, axis=1))
     return b
-def run(m, i_app, roots=1, tmax=1e6, nmax=200000, log=None, size=1., wall=3000):
+def run(m, i_app, roots=1, tmax=1e6, nmax=200000, log=None, size=1., wall=3000, enter='through'):
+    """enter   where Li starts, looking from the middle of the electrode outwards.  'through': the first channel whose net reaches 80 % of the thickness (all runs before 31 Dec 2026);  'any': the first channel, dead end or not;  'dead': the first dead end at least 3 um deep"""
     x, d, A0, W0 = m['x'], m['d'], m['area'], m['w0']; n = len(x); nx = 20; h = m['L'] / nx; nz = int(round(m['H'] / h)); id_ = np.arange(nx * nx * nz).reshape(nx, nx, nz); NG = id_.size; r, c = [], []
     for a, b in ((id_[1:], id_[:-1]), (id_[:, 1:], id_[:, :-1]), (id_[:, :, 1:], id_[:, :, :-1])): r.append(a.ravel()); c.append(b.ravel())
     r, c = np.concatenate(r), np.concatenate(c); W = sp.csr_matrix((np.full(len(r), KAPPA * h), (r, c)), (NG, NG)); W = W + W.T; Lg = sp.diags(np.asarray(W.sum(1)).ravel()) - W; bot, top = id_[:, :, 0].ravel(), id_[:, :, -1].ravel(); b0 = np.zeros(NG); b0[top] = i_app * h * h; j = np.minimum((x / h).astype(int), [nx - 1, nx - 1, nz - 1]); cell = id_[j[:, 0], j[:, 1], j[:, 2]]; phi = np.full(NG, 2 / fRT * np.arcsinh(i_app / 2 / I0))
     I, J = m['pairs'].T; dist = np.linalg.norm(x[I] - x[J], axis=1); nb = sp.csr_matrix((np.ones(2 * len(I)), (np.r_[I, J], np.r_[J, I])), (n, n)); comp = d / (.38 * EP); edge = d / np.sqrt(3); mouth0 = x[:, 2] < .8 * d
     # start: the open channels that touch the Li electrode near the middle (roots = how many places)
-    q = np.where(mouth0)[0]; q = q[np.argsort(np.hypot(*(x[q, :2] / m['L'] - .5).T))]; starts = []; from scipy.sparse.csgraph import connected_components; lab = connected_components(nb)[1]; reach = [x[lab == lab[k], 2].max() for k in q]; big = [k for k, z in zip(q, reach) if z > .8 * m['H']] or [q[int(np.argmax(reach))]]
+    q = np.where(mouth0)[0]; q = q[np.argsort(np.hypot(*(x[q, :2] / m['L'] - .5).T))]; starts = []; from scipy.sparse.csgraph import connected_components; lab = connected_components(nb)[1]; reach = [x[lab == lab[k], 2].max() for k in q]; big = [k for k, z in zip(q, reach) if enter == 'any' or (z > .8 * m['H'] if enter == 'through' else 3e-6 < z <= .8 * m['H'])] or ([q[int(np.argmax(reach))]] if enter == 'through' else [])
+    if not big: raise SystemExit('no such channel in this structure')
     for k in big:
         if len(starts) < roots and all(np.linalg.norm(x[k] - x[s]) > 6e-6 for s in starts): starts.append(k)
     on = np.zeros(n, bool)
-    for s in starts: on |= (np.linalg.norm(x - x[s], axis=1) < 1.6 * d)
-    vol = np.zeros(n); p = np.zeros(n); t = ext = plated = 0.; dt = 1.; hist, snaps, tfill = [], [], np.full(n, np.nan); steps = 0; why = 'limit'; t0 = time.time(); act = np.where(on)[0]; mth = mouth0 & (np.min([np.linalg.norm(x - x[s], axis=1) for s in starts], 0) < 1.6 * d); lastsnap = 0
+    for s in starts: on |= (np.linalg.norm(x - x[s], axis=1) < 1.6 * d) & ((enter == 'through') | (lab == lab[s]))
+    vol = np.zeros(n); p = np.zeros(n); t = ext = plated = 0.; dt = 1.; hist, snaps, tfill = [], [], np.full(n, np.nan); steps = 0; why = 'limit'; t0 = time.time(); act = np.where(on)[0]; mth = mouth0 & on; lastsnap = 0
     while True:
         act = np.where(on)[0]; M = len(act); pos = -np.ones(n, int); pos[act] = np.arange(M); k = on[I] & on[J]; Ia, Ja, da = pos[I[k]], pos[J[k]], dist[k]; w0 = W0[act]; ps, vo, mo = p[act], vol[act], mth[act]; full = np.clip(vo / (w0 * A0), 0, 1); near = np.zeros(M); np.maximum.at(near, Ia, full[Ja]); np.maximum.at(near, Ja, full[Ia]); near[mo] = 1; wl = A0 * np.maximum(full, .05 * near)
         if steps % 3 == 0:
@@ -85,5 +87,5 @@ def run(m, i_app, roots=1, tmax=1e6, nmax=200000, log=None, size=1., wall=3000):
     snaps.append((t, act.astype('i4'), (vol[act] / A0).astype('f4'), p[act].astype('f4'), np.zeros(len(act), 'f4'))); return dict(hist=np.array(hist), snaps=np.array(snaps, dtype=object), tfill=tfill, why=why, i_app=i_app, secs=time.time() - t0, phi=phi, balance=(vol.sum() + ext - plated) / max(plated, 1e-30))
 if __name__ == '__main__':
     i, s, out = float(sys.argv[1]), int(sys.argv[2]), sys.argv[3]; op = float(sys.argv[4]) if len(sys.argv) > 4 else .7; ms = float(sys.argv[5]) if len(sys.argv) > 5 else .25; w0 = float(sys.argv[6]) * 1e-9 if len(sys.argv) > 6 else 120e-9
-    m = structure(s, op, ms, w0); print(len(m['x']), 'channel patches,', m['solid'], 'solid patches'); o = run(m, i * 10, log=print, wall=float(os.environ.get('WALL', 3000))); h = o['hist']; f = h[:, 1] * 1e6; z = m['H'] * 1e6; a, b = [h[np.argmax(f >= q * z), 0] if f.max() >= q * z else np.nan for q in (.25, .85)]
+    m = structure(s, op, ms, w0); print(len(m['x']), 'channel patches,', m['solid'], 'solid patches'); o = run(m, i * 10, log=print, wall=float(os.environ.get('WALL', 3000)), enter=os.environ.get('ENTER', 'through')); h = o['hist']; f = h[:, 1] * 1e6; z = m['H'] * 1e6; a, b = [h[np.argmax(f >= q * z), 0] if f.max() >= q * z else np.nan for q in (.25, .85)]
     print('%.2f mA/cm2 seed %d open %.2f missing %.2f %.0f nm: %s, front %.1f um after %.0f s, speed %.1f nm/s, highest pressure %.0f MPa, squeezed back %.0f %%, balance %.0e, %d steps, %.0f s' % (i, s, op, ms, w0 * 1e9, o['why'], f[-1], h[-1, 0], .6 * z * 1e3 / (b - a), h[:, 3].max() / 1e6, 100 * h[-1, 6] / h[-1, 7], o['balance'], len(h), o['secs'])); np.savez(out, seed=s, open_=op, miss=ms, w0=w0, **o)

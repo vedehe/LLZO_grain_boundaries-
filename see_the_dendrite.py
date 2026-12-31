@@ -14,7 +14,7 @@ import numpy as np, matplotlib
 SHOW = '--no-window' not in sys.argv; args = [q for q in sys.argv[1:] if not q.startswith('--')]
 if not SHOW: matplotlib.use('Agg')
 import matplotlib.pyplot as plt, scipy.sparse as sp; from matplotlib.animation import FuncAnimation, PillowWriter; from matplotlib.tri import Triangulation; from matplotlib.collections import LineCollection; from matplotlib.colors import LinearSegmentedColormap
-import parameters as P, dendrite_growth as D
+import parameters as P, run_end, dendrite_growth as D
 LI, DRY, INK, GB = '#1c5cab', '#0b0b0b', '#52514e', '#b9b7ae'; HEAT = LinearSegmentedColormap.from_list('t', ['#fcfcfb', '#fbd9c5', '#f3a27a', '#e0612f', '#a8321a'])
 def get(g, v, s):
     zf = os.path.join(H, 'results', 'growth_wide.zip'); d = os.path.join(H, 'results', 'growth_wide'); f = os.path.join(d, 'g%g_v%g_s%d_y1.npz' % (g, v, s)); m = D.structure(s, g)
@@ -56,6 +56,6 @@ def animate(m, o, frames=70, width=WIDTH):
     return fig, frame, len(keep)
 def main():
     g = float(args[0]) if args else BOUNDARY_ENERGY; v = float(args[1]) if len(args) > 1 else VOLTAGE; s = int(args[2]) if len(args) > 2 else STRUCTURE; m, o, f = get(g, v, s); print('Drawing ...'); fig, frame, n = animate(m, o); out = os.path.join(H, 'results', 'my_runs'); os.makedirs(out, exist_ok=True); name = os.path.join(out, 'dendrite_%g_%gmV_structure%d' % (g, v, s))
-    ani = FuncAnimation(fig, frame, frames=list(range(n)) + [n - 1] * 15, interval=90); ani.save(name + '.gif', writer=PillowWriter(fps=11), dpi=80); frame(n - 1); fig.savefig(name + '.png', dpi=130); end = {'short': 'the crack crossed the LLZO', 'arrested': 'the dendrite stopped growing', 'side': 'the crack reached the side of the picture'}.get(str(o['why']), 'calculation stopped: a piece of LLZO came loose'); print('Ended after %.0f s: %s.\nSaved %s.gif and .png' % (o['hist'][-1, 0], end, name))
+    ani = FuncAnimation(fig, frame, frames=list(range(n)) + [n - 1] * 15, interval=90); ani.save(name + '.gif', writer=PillowWriter(fps=11), dpi=80); frame(n - 1); fig.savefig(name + '.png', dpi=130); end = run_end.WORDS[run_end.ended(o['why'], o['hist'], len(o['order']))]; print('Ended after %.0f s: %s.\nSaved %s.gif and .png' % (o['hist'][-1, 0], end, name))
     if SHOW: plt.show()
 if __name__ == '__main__': main()

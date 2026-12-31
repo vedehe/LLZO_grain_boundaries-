@@ -16,7 +16,7 @@ Open `see_the_model.py` in VS Code and press Run, or in a terminal in this folde
 It grows one crack through the grains, opens a window with the animation, and saves it in `results/my_runs/`. Change the three numbers at the top to try other cases.
 If a package is missing: `pip install numpy scipy matplotlib`
 
-`parameters.py` holds every constant with its source.
+`parameters.py` holds every constant with its source. `run_end.py` holds the words for how a run ended and the one definition of the lithium front, used by the 2D and the 3D models. A run that could not be solved, or that ran out of computer time, is never counted as a result.
 
 ## Step 1: structure (`step1_structure/`)
 | file | what it does |
@@ -40,6 +40,8 @@ If a package is missing: `pip install numpy scipy matplotlib`
 | [M22] cohesive law of the boundary | `parameters.py`; used for comparison only |
 
 **Why the first crack came at 1.1 h.** `generalized_model.py` pushes the LLZO up as a sharp step at boundary edges, so one lattice element takes the whole step and the time depends on the mesh (0.57, 1.08, 1.86 h for 2.5, 5, 10 nm). `why_first_crack_is_early.py` (about 2 minutes) repeats it with the smooth bump of `localized_model.py`: 3.19 and 3.29 h for 2.5 and 5 nm. `figure_first_crack.py` draws `results/first_crack_time.png`. The dendrite runs in `results/dendrite_runs` still use the sharp step.
+
+**These times are not predictions.** They depend on the breaking energy of a 5 nm element, which was chosen. `crack_without_flaw.py` (3 minutes) shows why: Li plating faster at a boundary pulls the LLZO with 2.4 MPa at most (Li yield 0.7 MPa), about 3900 times less than the 9.4 GPa the boundary holds. Even Li of 100 MPa yield gives 277 MPa. A crack needs a flaw to start from, as in steps 3 to 5.
 
 Run: `python step2_physics/localized_model.py`, then `python step2_physics/generalized_model.py 88 0 0.7` (grain size in nm, structure number, Li yield strength in MPa).
 
