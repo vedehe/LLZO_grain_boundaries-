@@ -1,0 +1,18 @@
+# the net in open channels with Li of different strength (LI, DIFF), 0.4 mA/cm2.  Bulk values: front_at_depth.txt, and 6.5 nm/s for the 20 um piece
+# 20 um piece, structure 0 (channel_growth.py), speed from 25 to 85 % of the thickness:  Li  speed_nm_s  highest_pressure_MPa
+7_times_bulk 1.51 59
+21_times_bulk 0.47 62
+100_times_bulk 0.22 62
+layers+D1 3.02 55
+indent+D1 2.66 55
+indent+D4.5 5.10 51
+# front at 300 um (front_at_depth.py):  Li  box_um  structure  speed_nm_s at 3-6  6-9  9-12  12-15  15-18 um above the start   highest_pressure_MPa
+indent+D1 45 0 23.4 26.9 22.7 18.7 22.7 345
+indent 45 0 13.6 21.3 13.6 16.2 15.0 356
+layers 45 0 31.8 46.1 29.1 nan nan 331
+layers+D1 45 0 34.8 45.4 31.4 31.6 nan 327
+indent+D1 45 1 23.7 21.7 19.4 25.3 25.3 362
+indent+D1 15 0 15.0 14.4 12.8 11.2 13.6 237
+indent+D1 45 2 25.7 26.4 20.5 21.2 27.4 351
+indent+D4.5 45 0 35.6 36.6 40.2 31.5 35.0 335
+bulk+D1 45 0 76.7 101.4 nan nan nan 269

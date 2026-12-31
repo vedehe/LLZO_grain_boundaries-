@@ -28,6 +28,7 @@ Reference: Wang et al., *J. Power Sources* 487, 229421 (2021) [W21]. Their LLZO 
 | `own_toughness.py` | every boundary with its own fracture energy: `results/step5_own_toughness.png` |
 | `crack_rule.py` | checks of the crack rule: another fracture model, the sliding drag, refused patches: `results/step5_crack_rule.png` |
 | `phase_field.py` | that other fracture model (needs `pip install numba`) |
+| `lithium_strength.py` | Li that is stronger when it is thin, and Li that diffuses: `results/step5_lithium_strength.png` |
 | `cut_through_count.py` | share of grains cut through, counted as in the experiment of [Z26]: `results/step5_cut_through.png` |
 | `channels_across.py` | how many boundaries must hold channels before one leads across |
 | `compare_through_grains.py` | table and `results/step5_through_grains.png` from the runs in `results/through_runs/` |
@@ -89,7 +90,7 @@ The voltage falls with the conductivity: about 60 and 76 mV at 0.03 to 0.1 S/m, 
 
 **Grains cut through, against an experiment.** Zhang et al., *Nature* 652, 912 (2026) [Z26] found 20 +- 1 % of about 100 grains cut through in Li6.6La3Zr1.6Ta0.4O12. `cut_through_count.py` counts the model in the same way. It reaches 20 % when a boundary holds 3.05 J/m2 (0.7 um patches) or 3.14 J/m2 (0.5 um), 57 to 59 % of the grain. At 2.65 J/m2 it cuts through 8 %, at 5.3 J/m2 98 %. They estimate 20 to 33 % from their own simulations and the measured crack angles. The model has only 40 x 40 x 22 um and one flaw, so this is a rough comparison.
 
-**Why the net grows 20 to 25 times too slowly (31 Dec 2026).** The speed depends on the driving voltage at the Li front: 0.2 nm/s at 0.9 mV, 6 at 6.7 mV, 37 at 22 mV, 190 at 67 mV. In the 20 um piece this voltage is at most 7 mV at 0.4 mA/cm2. Deep inside a pellet of [W21] (0.8 to 2 mm) it is ten times higher or more. `speed_in_thick_pellet.py` carries this over, with nothing fitted to [W21]:
+**Why the net grows 20 to 25 times too slowly (31 Dec 2026).** (Bulk Li. Thin Li is stronger and makes the net slower again, see below.) The speed depends on the driving voltage at the Li front: 0.2 nm/s at 0.9 mV, 6 at 6.7 mV, 37 at 22 mV, 190 at 67 mV. In the 20 um piece this voltage is at most 7 mV at 0.4 mA/cm2. Deep inside a pellet of [W21] (0.8 to 2 mm) it is ten times higher or more. `speed_in_thick_pellet.py` carries this over, with nothing fitted to [W21]:
 
 | speed (nm/s) at 0.1 / 0.2 / 0.3 / 0.4 mA/cm2 | |
 |---|---|
@@ -130,6 +131,26 @@ Weak points: the spread is an assumption, nobody has measured it for LLZO. The f
 - *Sliding drag* (`DRAG`, .04). From .02 to .16 the starting voltage rises from 63 to 69 mV (2.65 J/m2) and from 79 to 82 mV (5.3 J/m2), six structures. Tough / weak stays at 1.18 to 1.25.
 - *Refused patches.* 25 of 123188 in the 391 earlier runs with all properties. In 249 newer runs 15 of 59494, 13 of them inside grains. They do not steer the cracks.
 
+**Li is stronger when it is thin (1 Jan 2027, review table row 8).** The creep law of these models was measured on foil 0.75 mm thick, at up to 0.02 /s (LePage 2019). The Li in the cracks is 20 to 50 nm thick, and with that law it would flow back at about 5 /s. Measured strength of small Li: 1 MPa at 600 um and 2 MPa at 15 um between plates (Stallard et al.); hardness 7.5 MPa at 10 um and 43 MPa at 0.25 um (Fincher et al., Acta Mater. 2020); pillars 15 MPa at 9.45 um and 105 MPa at 1.39 um (Xu et al., PNAS 2017); coated particles about 50 MPa at 0.6 um (Ding et al., Scripta Mater. 2026); whiskers 12 to 244 MPa (Zhang et al., Nature Nanotech. 2020).
+Two settings, for `through_grains.py`, `net_dendrite.py` and `channel_growth.py`: `LI=layers`, `LI=indent` or `LI=10` (times bulk), and `DIFF=1` (Li also diffuses along the crack, D = 1e-14 m2/s). Without them everything is as before. `LI=indent DIFF=1` is the most complete case. Example: `LI=indent DIFF=1 python through_grains.py 2.65 80 1 out.npz`.
+
+| Li in the crack | structures | 2.65 J/m2 (mV) | 5.3 J/m2 (mV) | tough / weak (95 % range) |
+|---|---|---|---|---|
+| half of bulk | 6 | 70 | 112 | 1.52 (1.04 to 2.21) |
+| bulk (used so far) | 10 | 66 | 80 | 1.20 (1.13 to 1.27) |
+| 4 times bulk | 6 | 63 | 75 | 1.18 (1.09 to 1.29) |
+| 100 times bulk | 6 | 61 | 72 | 1.19 (1.11 to 1.27) |
+| size law from layers | 9 | 62 | 74 | 1.19 (1.11 to 1.27) |
+| size law from indentation | 9 | 62 | 72 | 1.15 (1.08 to 1.22) |
+| layers law + diffusion | 6 | 64 | 76 | 1.18 (1.11 to 1.25) |
+| indentation law + diffusion | 10 | 65 | 74 | 1.14 (1.10 to 1.19) |
+
+- *5 um flaw:* the starting voltage falls by at most 10 %, and which size law is used hardly matters. Once Li no longer flows back, the voltage alone sets its pressure.
+- *3 um flaw, four structures, indentation law + diffusion:* 80 and 102 mV, tough / weak 1.28 (1.21 to 1.36); without diffusion 75 and 94 mV, 1.25. With bulk Li it was 86 and 152 mV, 1.74. Most of that large gain came from soft Li flowing back out.
+- *Flaw depth formula of step 3:* no longer holds for such Li. The critical depth at 2.65 J/m2 is 1.6 um at 43 mV, 1.0 at 60 mV and 0.6 at 100 mV, instead of 3.6 um, and twice as stiff LLZO tolerates 2.5 um at 43 mV.
+- *Net in open channels:* 2.7 nm/s instead of 6.5 in the 20 um piece at 0.4 mA/cm2. With the front at 300 um, separate dendrites 45 um apart grow at 19 to 27 nm/s instead of 77 to 102 (three structures); 32 to 40 with 4.5 times faster diffusion (one structure). Strong Li is hard to push forward through a channel. The estimate for thick pellets above therefore holds only for bulk Li. The pressure reaches about 340 MPa, enough to expect cracks, which are left out there.
+Weak points: both size laws are carried on from 0.25 um or 15 um to 20 to 50 nm. The speed of diffusion along the Li/LLZO interface is not known. Li is taken to stick to LLZO; if it slides, it acts softer. The 2D model (step 4) still uses bulk Li.
+
 First runs, three grain structures, one reaction rate everywhere (90 mV): 59 to 66 % along boundaries at 3.3, 26 to 41 % at 4.0, 11 to 17 % at 4.6 J/m2. Three flaws (`FLAWS=3`, 2.65 J/m2, 80 mV) join into one sheet after 98 s. No run crossed 22 um within its time limit (deepest 19.8 um). Runs: `results/through_runs.zip`.
 ### Not included
-In `net_dendrite.py` and `match_2d.py`: cracks through grains. In all: Li strengthened by its small size, electronic conduction in LLZO, the free surface of the electrode (3D).
+In `net_dendrite.py` and `match_2d.py`: cracks through grains. In all: electronic conduction in LLZO, the free surface of the electrode (3D).

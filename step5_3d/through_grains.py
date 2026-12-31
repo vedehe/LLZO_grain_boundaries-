@@ -16,9 +16,10 @@ def beta0(d): return float(np.interp(d, [.35e-6, .5e-6, .7e-6], [2.97, 3.13, 3.4
 def onto(s1, s2, psi, tw):
     """energy of a front with tension s1 and shear s2 ahead of it that turns by psi (and twists by tw) onto a boundary, in the same units as s1^2"""
     c = np.cos(psi / 2); k1 = c * (s1 * c**2 - 1.5 * s2 * np.sin(psi)); k2 = .5 * c * (s1 * np.sin(psi) + s2 * (3 * np.cos(psi) - 1)); return (k1 > 0) * (k1**2 + k2**2) * ((np.cos(tw)**2 + 2 * NU * np.sin(tw)**2)**2 + ((1 - 2 * NU) * np.sin(tw) * np.cos(tw))**2 / (1 - NU))
+strong, extra_flow = N.strong, N.extra_flow                          # size effect and diffusion of Li: LI and DIFF, see net_dendrite.py
 def flow(w, dp, dist, edge, top=20.):
     """creeping Li in a gap w (as in net_dendrite.flow); above 20 times the reference stress the law goes on as a straight line, so that the solver stays stable (such Li moves within a millisecond anyway)"""
-    M = N.M_CREEP; n = 1 / M; k = 1e6 / np.sqrt(3); q = w / (2 * k * dist); s = abs(dp) * q; c = edge * w**2 / 2 * n / (2 * n + 1) * np.sqrt(3) * N.A_CREEP; b = np.minimum(s, top); sl = M * b**(M - 1); return c * (b**M + sl * (s - b)) * np.sign(dp), c * sl * q
+    M = N.M_CREEP; n = 1 / M; k = 1e6 / np.sqrt(3) * strong(w); q = w / (2 * k * dist); s = abs(dp) * q; c = edge * w**2 / 2 * n / (2 * n + 1) * np.sqrt(3) * N.A_CREEP; b = np.minimum(s, top); sl = M * b**(M - 1); z = extra_flow(w, dist, edge); return c * (b**M + sl * (s - b)) * np.sign(dp) + z * dp, c * sl * q + z
 def turn(s1, s2):
     """largest hoop tension: angle by which a front with tension s1 and shear s2 ahead of it turns inside a grain, and the tension it then feels"""
     with np.errstate(all='ignore'): q = np.where(abs(s2) < 1e-3 * abs(s1), 0., 2 * np.arctan((s1 - np.sqrt(s1**2 + 8 * s2**2)) / np.where(s2 == 0, 1, 4 * s2)))

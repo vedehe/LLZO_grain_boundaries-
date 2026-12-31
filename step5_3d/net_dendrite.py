@@ -72,8 +72,17 @@ def structure(seed=0, gamma=2.65, spread=.4, L=26e-6, H=26e-6, grain=6.5e-6, d=.
     # strength: half of the variation from boundary to boundary, half from place to place (correlation length corr)
     pf = rng.normal(0, 1, len(polys)); G = cKDTree(X).sparse_distance_matrix(cKDTree(X), 2.5 * corr, output_type='coo_matrix'); w = sp.csr_matrix((np.exp(-(G.data / corr)**2), (G.row, G.col)), G.shape); lo = w @ rng.normal(0, 1, len(X)) + rng.normal(0, 1, len(X)); lo = lo / np.sqrt(np.asarray(w.power(2).sum(1)).ravel() + 1 + 2 * w.diagonal()); z = lo if plane else (pf[F] + lo) / np.sqrt(2); sig = np.sqrt(np.log(1 + spread**2)); psi = gamma * np.exp(sig * z - sig**2 / 2)
     pr = cKDTree(X).query_pairs(1.35 * d, output_type='ndarray'); return dict(x=X, n=N, face=F, area=A, psi=psi, pairs=pr, L=L, H=H, d=d, polys=polys, seeds=seeds, plane=plane, gamma=gamma, spread=spread)
+LI = os.environ.get('LI', 'bulk')                                   # strength of Li in the crack: 'bulk', 'layers', 'indent', or a number (times stronger than bulk at the same flow rate), e.g. LI=10   (`lithium_strength.py` compares them)
+SIZE = dict(layers=(2 / .72, 15e-6, np.log(2) / np.log(40)), indent=(14.8, .25e-6, .47))   # times bulk strength at a thickness (m), and the exponent.  layers: Li squeezed between plates it sticks to, 0.72 MPa in bulk, 1 at 600 um, 2 at 15 um (Stallard et al.);  indent: hardness 43 MPa at 0.25 um and 7.5 at 10 um, a third of it is strength, bulk 0.97 MPa at that rate (Fincher et al. 2020).  Both are carried on to the 10 to 100 nm of a crack
+DIFF, D_LI = float(os.environ.get('DIFF', 0)), 1e-14               # Li atoms also diffuse along the crack, away from high pressure: 0 leaves this out, 1 uses the self-diffusion of solid Li (m2/s, room temperature, value used by Duan et al. 2025), 4.5 adds the creep by diffusion of Li whose grains are as small as the gap
+def strong(w):
+    """how many times stronger than bulk Li a layer of thickness w (m) is"""
+    if LI == 'bulk': return 1.
+    if LI in SIZE: s, w0, e = SIZE[LI]; return np.maximum(s * (w0 / w)**e, 1)
+    return float(LI)
+def extra_flow(w, dist, edge): return DIFF * edge * w * D_LI * P.V_LI / (P.R * P.T) / dist      # by diffusion, per Pa
 def flow(w, dp, dist, edge, size=1.):
-    n = 1 / M_CREEP; g0 = np.sqrt(3) * A_CREEP; k = size * 1e6 / np.sqrt(3); s = np.minimum(w * abs(dp) / (2 * k * dist), 1e6); c = edge * w**2 / 2 * n / (2 * n + 1) * g0; return c * s**M_CREEP * np.sign(dp), c * M_CREEP * s**(M_CREEP - 1) * w / (2 * k * dist)
+    n = 1 / M_CREEP; g0 = np.sqrt(3) * A_CREEP; k = size * strong(w) * 1e6 / np.sqrt(3); s = np.minimum(w * abs(dp) / (2 * k * dist), 1e6); c = edge * w**2 / 2 * n / (2 * n + 1) * g0; z = extra_flow(w, dist, edge); return c * s**M_CREEP * np.sign(dp) + z * dp, c * M_CREEP * s**(M_CREEP - 1) * w / (2 * k * dist) + z
 def bv(eta, i0): s = np.clip(.5 * fRT * eta, -30, 30); return 2 * i0 * np.sinh(s), i0 * fRT * np.cosh(s)
 class Field:
     """ion potential in the LLZO on a grid; Li at 0 V, counter side at `volt`"""
