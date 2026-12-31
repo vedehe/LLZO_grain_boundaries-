@@ -72,4 +72,14 @@ numpy, scipy, matplotlib. For the atomic part also `pip install lammps ase`. FEn
 | broken elements that lie in boundaries, 0.7 MPa | 50 to 73 % | about 90 to 100 % [B20, Fig. 10c]: lower here |
 
 Individual runs: `results/dendrite_runs.txt`. Runs with `False` and 900 events hit an old limit on steps before crossing; they are not finished results.
-The two papers disagree on the energy needed to break a boundary: 5.9 J/m2 [M22] against 2.65 J/m2 (half of 5.3) [B20]. The runs use [B20].
+These boundary energies are different quantities, so they do not contradict each other. None is a measured fracture energy of an ordinary boundary.
+
+| J/m2 | what it is | from |
+|---|---|---|
+| 1.30 | extra energy of the relaxed Sigma5(310) boundary against the crystal; not an energy to break it | step 1; about 1.15 to 1.35 in [M22] |
+| 2.65 | fracture threshold of a boundary, **assumed** to be half the grain | [B20] |
+| 5.3 | fracture threshold of the grain, area under a calculated stress-strain curve | [B20] |
+| 5.9 | energy spent while the Sigma5(310) boundary is pulled apart at 300 K, average of the simulations | [M22] |
+| 6.3 | area under the traction law fitted in [M22] | step 1, checks the formula only |
+
+[M22] quote 4.9 to 17.7 J/m2 from toughness tests. The runs use 2.65 for boundaries unless said otherwise.

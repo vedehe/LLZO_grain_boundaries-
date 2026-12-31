@@ -25,21 +25,29 @@ def turn(s1, s2):
     q = np.clip(q, -1.2, 1.2); return q, np.cos(q / 2) * (s1 * np.cos(q / 2)**2 - 1.5 * s2 * np.sin(q))
 Z = (np.array([1, 1, -1.]), np.zeros(3))                            # the electrode face as a mirror plane
 class Grains:
-    """3D Voronoi grains: which grain a point is in, and the flat boundaries between them"""
-    def __init__(s, seed, gamma, L=25e-6, H=22e-6, size=4.4e-6, spread=.1):
+    """3D Voronoi grains: which grain a point is in, and the flat boundaries between them
+    spread   +- variation from place to place inside every boundary and grain
+    between  variation from boundary to boundary: standard deviation / mean.  Every boundary then has its own fracture energy; the mean over the boundary area stays `gamma`
+    order    who gets the weak values: 'random';  'upright': the boundaries that lead away from the electrode;  'flat': those that lie across the way of the crack.  The same values are dealt out in all three"""
+    def __init__(s, seed, gamma, L=25e-6, H=22e-6, size=4.4e-6, spread=.1, between=0., order='random'):
         m = N.structure(seed, gamma, .058, L=L, H=H, grain=size, d=1.5e-6); s.L, s.H, s.gamma, s.polys = L, H, gamma, m['polys']; s.seeds = m['seeds']; s.tree = cKDTree(s.seeds); rng = np.random.default_rng(seed + 500); s.noise = rng.uniform(1 - spread, 1 + spread, (2, 64, 64, 64)); s.c, s.nf, s.edge = [], [], []
         for q in s.polys:
             c = q.mean(0); a, b, n = np.linalg.svd(q - c)[2]; g = (q - c) @ np.c_[a, b]; q = q[np.argsort(np.arctan2(g[:, 1], g[:, 0]))]; e = np.roll(q, -1, 0) - q; keep = np.linalg.norm(e, axis=1) > 1e-10; q, e = q[keep], e[keep]; o = np.cross(e, n); o /= np.linalg.norm(o, axis=1)[:, None]; o *= np.sign(((q - c) * o).sum(1))[:, None]; s.c.append(c); s.nf.append(n); s.edge.append((o, (o * q).sum(1)))
         s.c, s.nf = np.array(s.c), np.array(s.nf); s.rad = np.array([np.linalg.norm(q - c, axis=1).max() for q, c in zip(s.polys, s.c)])
-    def psi(s, x, gb): j = (x / .6e-6).astype(int) % 64; return np.where(gb, s.gamma, GRAIN) * s.noise[gb.astype(int), j[:, 0], j[:, 1], j[:, 2]]
+        s.area = np.array([.5 * np.linalg.norm(np.cross(q - q[0], np.roll(q, -1, 0) - q[0]).sum(0)) for q in (p[np.argsort(np.arctan2(*((p - p.mean(0)) @ np.linalg.svd(p - p.mean(0))[2][:2].T).T[::-1]))] for p in s.polys)]); s.own = np.ones(len(s.polys))
+        if between:
+            z = np.random.default_rng(seed + 900).normal(0, 1, len(s.polys))
+            if order != 'random': up = abs(s.nf[:, 2]); z = np.sort(z)[np.argsort(np.argsort(up if order == 'upright' else -up))]          # weakest value to the most upright (or the flattest) boundary
+            s.own = np.exp(np.sqrt(np.log(1 + between**2)) * z); s.own /= np.average(s.own, weights=s.area)
+    def psi(s, x, f): gb = f >= 0; j = (x / .6e-6).astype(int) % 64; return np.where(gb, s.gamma * s.own[f], GRAIN) * s.noise[gb.astype(int), j[:, 0], j[:, 1], j[:, 2]]
     def inside(s, f, x, tol): o, h = s.edge[f]; return bool((o @ x - h).max() < tol)
-SLIP = [1, 1 - NU / 2 + .04, 1 - NU / 2 + .04]                         # sliding faces drag a little (.04): without it a piece of LLZO cut out all round floats freely and the equations have no solution
+DRAG = float(os.environ.get('DRAG', .04)); SLIP = [1, 1 - NU / 2 + DRAG, 1 - NU / 2 + DRAG]; HOLDS = float(os.environ.get('HOLDS', .4))                         # sliding faces drag a little (.04): without it a piece of LLZO cut out all round floats freely and the equations have no solution.  HOLDS: a new patch is refused if what holds it falls below this share of a lone patch (`crack_rule.py` varies both)
 HOLD0 = 9.45                                                        # the same sum on a regular lattice
 class Crack:
     """open patches, and every way each piece of the front could go on.  Unknowns are opened volumes: stress = -G^-1 volume, volume = G stress"""
     def __init__(s, x, n, u, d, grains=None, face=None, images=(), box=None):
         s.x, s.n, s.u, s.d, s.g, s.im, s.box = x, n, u, d, grains, list(images), box; s.beta = BETA0 or beta0(d); s.face = -np.ones(len(x), int) if face is None else face; s.hex = np.sqrt(3) / 2 * d * d; s.T = cKDTree(x); I = np.arange(len(x)); s.A = s.share(I); s.self = s.hold(I)
-        s.G = np.linalg.inv(np.diag(np.repeat(s.self, 3) * np.tile(SLIP, len(x))) - s.block(x, n, x, n, True)); s.cx, s.cn, s.cu, s.cf, s.ct, s.cp, s.cpar, s.cm, s.cdir, s.ctw, s.px, s.pn = np.zeros((0, 3)), np.zeros((0, 3)), np.zeros((0, 3)), np.zeros(0, int), np.zeros(0), np.zeros(0), np.zeros(0, int), np.zeros(0), np.zeros((0, 3)), np.zeros(0), np.zeros((0, 3)), np.zeros((0, 3)); s.bad = 0; s.Kc = np.zeros((0, 3 * len(x))); s.propose(np.arange(len(x)))
+        s.G = np.linalg.inv(np.diag(np.repeat(s.self, 3) * np.tile(SLIP, len(x))) - s.block(x, n, x, n, True)); s.cx, s.cn, s.cu, s.cf, s.ct, s.cp, s.cpar, s.cm, s.cdir, s.ctw, s.px, s.pn = np.zeros((0, 3)), np.zeros((0, 3)), np.zeros((0, 3)), np.zeros(0, int), np.zeros(0), np.zeros(0), np.zeros(0, int), np.zeros(0), np.zeros((0, 3)), np.zeros(0), np.zeros((0, 3)), np.zeros((0, 3)); s.bad = 0; s.tried = []; s.Kc = np.zeros((0, 3 * len(x))); s.propose(np.arange(len(x)))
     def share(s, I):
         """area of the patches I: up to half way to each neighbour"""
         out = np.empty(len(I)); th = np.linspace(0, 2 * np.pi, 48, endpoint=False); D = np.c_[np.cos(th), np.sin(th)]; hexa = .5 * s.d / np.cos((th + np.pi / 6) % (np.pi / 3) - np.pi / 6)
@@ -106,7 +114,7 @@ class Crack:
                 for i, l in enumerate(cKDTree(s.px).query_ball_point(X, .12 * d)):
                     if any(s.cf[j] == F[i] and abs(s.pn[j] @ Nn[i]) > .99 and np.linalg.norm(s.cx[j] - X0[i]) < .12 * d for j in l): q[i] = False
             X, Nn, U, F, Th, Pa, Di, Tw, X0, N0 = [z[q] for z in (X, Nn, U, F, Th, Pa, Di, Tw, X0, N0)]; n0 = len(s.cx)
-            if len(X): s.Kc = np.r_[s.Kc, s.block(X0, N0, s.x, s.n)]; s.cx, s.cn, s.cu, s.px, s.pn, s.ctw = np.r_[s.cx, X0], np.r_[s.cn, N0], np.r_[s.cu, U], np.r_[s.px, X], np.r_[s.pn, Nn], np.r_[s.ctw, Tw]; s.cf, s.ct, s.cpar, s.cdir = np.r_[s.cf, F], np.r_[s.ct, Th], np.r_[s.cpar, Pa], np.r_[s.cdir, Di]; s.cp = np.r_[s.cp, s.g.psi(X, F >= 0) if s.g is not None else np.full(len(X), GRAIN)]; s.cm = np.r_[s.cm, np.zeros(len(X))]; s.steps(range(n0, len(s.cx)))
+            if len(X): s.Kc = np.r_[s.Kc, s.block(X0, N0, s.x, s.n)]; s.cx, s.cn, s.cu, s.px, s.pn, s.ctw = np.r_[s.cx, X0], np.r_[s.cn, N0], np.r_[s.cu, U], np.r_[s.px, X], np.r_[s.pn, Nn], np.r_[s.ctw, Tw]; s.cf, s.ct, s.cpar, s.cdir = np.r_[s.cf, F], np.r_[s.ct, Th], np.r_[s.cpar, Pa], np.r_[s.cdir, Di]; s.cp = np.r_[s.cp, s.g.psi(X, F) if s.g is not None else np.full(len(X), GRAIN)]; s.cm = np.r_[s.cm, np.zeros(len(X))]; s.steps(range(n0, len(s.cx)))
     def shear(s, sn): E = N.axes(s.cn); return sn[:, 1] * (E[:, 1] * s.cdir).sum(1) + sn[:, 2] * (E[:, 2] * s.cdir).sum(1)      # shear along the way the front goes
     def ratio(s, sn):
         """energy released / fracture energy of every way on"""
@@ -128,7 +136,8 @@ class Crack:
                     if s.free(x2[None], n2[None])[0] and s.T.query(x2)[0] > .8 * s.d: x, n = x2, n2; break
             u = u - n * (u @ n); u /= np.linalg.norm(u); nb = np.array(s.T.query_ball_point(x, 1.6 * s.d), int)      # a patch that the elastic solution cannot hold apart from its neighbours is not opened
             B = -s.block(s.x, s.n, x[None], n[None]); S = -N.SELF * EP / s.d / s.hex * np.diag(SLIP); S0 = S[0, 0]; S = S - s.block(x[None], n[None], x[None], n[None], True); e = np.linalg.eigvalsh(S - B.T @ s.G @ B) / S0
-            if e[0] < .4: s.bad += 1; done.append(k); continue
+            s.tried.append((*x, *n, f, abs(th[k]) if f < 0 else abs(s.ct[k]), s.ctw[k], s.cm[k], len(nb), e[0]))
+            if e[0] < HOLDS: s.bad += 1; done.append(k); continue
             X.append(x); Nn.append(n); U.append(u); F.append(f)
         if not X: keep = np.ones(len(s.cx), bool); keep[done] = False; s.drop(keep); return 0
         if done: s.cp[done] = 1e9
@@ -153,7 +162,7 @@ def check():
     class One:                                                       # one endless boundary in front of a round crack
         def __init__(s, th, ratio): t = np.radians(th); s.nf = np.array([[0, np.cos(t), -np.sin(t)]]); s.c = np.array([[4e-6, 4e-6, 5.7e-6]]); s.rad = np.array([1.]); s.r = ratio
         def inside(s, f, x, tol): return True
-        def psi(s, x, gb): return np.where(gb, s.r, 1) * GRAIN
+        def psi(s, x, f): return np.where(f >= 0, s.r, 1) * GRAIN
     for th in (30, 60, 90):
         out = []
         for r in (.2, .35, .5, .65, .8):
@@ -252,7 +261,7 @@ def run(g, volt, start, d, kappa=.03, wall=2400, nmax=3000, tmax=8e3, log=None, 
         if c.x[:, 2].max() > stop: why = 'crossed' if stop >= g.H - .8 * d else 'depth'; break
         if time.time() - t0 > wall: why = 'computer time'; break
         if t > tmax * slow or dt > (400 if not tb else 1500) * slow: why = 'arrested'; break
-    w = np.maximum(C @ p, 0); snaps.append((t, len(p), (vol / A0).astype('f4'), p.astype('f4'), w.astype('f4'))); new = slice(n0, None); return dict(hist=np.array(hist), x=c.x, n=c.n, u=c.u, face=c.face, area=c.A, tb=np.array(tb), n0=n0, why=why, volt=volt, snaps=np.array(snaps, dtype=object), secs=time.time() - t0, balance=(vol.sum() + ext - plated) / max(plated, 1e-30), share=(c.face[new] >= 0).mean() if len(c.x) > n0 else np.nan, bad=c.bad, fails=fails, d=d)
+    w = np.maximum(C @ p, 0); snaps.append((t, len(p), (vol / A0).astype('f4'), p.astype('f4'), w.astype('f4'))); new = slice(n0, None); return dict(hist=np.array(hist), x=c.x, n=c.n, u=c.u, face=c.face, area=c.A, tb=np.array(tb), n0=n0, why=why, volt=volt, snaps=np.array(snaps, dtype=object), secs=time.time() - t0, balance=(vol.sum() + ext - plated) / max(plated, 1e-30), share=(c.face[new] >= 0).mean() if len(c.x) > n0 else np.nan, bad=c.bad, tried=np.array(c.tried), fails=fails, d=d)
 if __name__ == '__main__':
     if sys.argv[1] == 'check': check(); sys.exit()
     G_, v, sd, out = float(sys.argv[1]), float(sys.argv[2]), int(sys.argv[3]), sys.argv[4]; d = float(sys.argv[5]) * 1e-6 if len(sys.argv) > 5 else .7e-6; g = Grains(sd, G_, L=float(os.environ.get('WIDTH', 40)) * 1e-6); st, size = flaw(g, d, count=int(os.environ.get('FLAWS', 1))); print('%d boundaries; flaws as large as half discs of radius %s um, %d patches, %.1f um deep' % (len(g.polys), np.round(np.array(size) * 1e6, 1), len(st[0]), st[0][:, 2].max() * 1e6), flush=True)

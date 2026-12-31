@@ -5,6 +5,7 @@ Steps 1 and 2 are unchanged, so the two versions can be compared.
 | file | what it does |
 |---|---|
 | `flaw_pressure.py` | pressure that Li can hold in a flaw before it squeezes back out, and the flaw depth that starts a crack |
+| `voltage_limit.py` | when that formula holds: critical flaw depth against the overvoltage at the flaw, `results/step3_voltage_limit.png` |
 | `crack_from_flaw.py 88 1 2.65 out.npz` | grows a crack from a 50 nm Li-filled flaw (grain size nm, structure, boundary energy J/m2, output) |
 | `figures_step3.py` | draws `results/step3_flaw_and_boundary_energy.png` |
 
@@ -14,7 +15,7 @@ This balance is added here; it is not in either paper. It gives p ~ sqrt(sy E') 
 
 **flaw depth that starts a crack = 0.94 x (boundary fracture energy) / (Li yield strength)**
 
-The stiffness of LLZO drops out. Li hardens to about 2.6 MPa at a strain of 1 (Table I of the 2020 paper), so 0.7 and 2.6 MPa bracket soft Li.
+The stiffness of LLZO drops out, **but only above about 43 mV of overvoltage at the flaw** (0.7 MPa, 141 GPa). Below that the voltage limits the pressure, and stiffer LLZO tolerates deeper flaws: at 10 mV the critical depth is 21 um at 2.65 J/m2, 38 um with LLZO twice as stiff (`voltage_limit.py`). The formula also takes full sticking at both walls, one fixed Li strength and a straight edge crack. Li hardens to about 2.6 MPa at a strain of 1 (Table I of the 2020 paper), so 0.7 and 2.6 MPa bracket soft Li.
 
 ## Results
 | boundary energy (J/m2) | 2.65 | 3.0 | 3.5 | 4.0 | 4.5 | 5.3 | 5.9 |

@@ -25,11 +25,16 @@ Reference: Wang et al., *J. Power Sources* 487, 229421 (2021) [W21]. Their LLZO 
 | `weak_or_tough.py` | weak against tough boundaries in ten grain structures: starting voltage, speed, and what makes the speeds differ |
 | `patch_size.py` | starting voltages with 0.7, 0.5 and 0.35 um patches from the same flaw; `patch_size.py find 1 0.5` finds them for one structure |
 | `flaw_and_conductivity.py` | starting voltage against flaw depth and conductivity: `results/step5_flaw_and_conductivity.png` |
+| `own_toughness.py` | every boundary with its own fracture energy: `results/step5_own_toughness.png` |
+| `crack_rule.py` | checks of the crack rule: another fracture model, the sliding drag, refused patches: `results/step5_crack_rule.png` |
+| `phase_field.py` | that other fracture model (needs `pip install numba`) |
 | `cut_through_count.py` | share of grains cut through, counted as in the experiment of [Z26]: `results/step5_cut_through.png` |
 | `channels_across.py` | how many boundaries must hold channels before one leads across |
 | `compare_through_grains.py` | table and `results/step5_through_grains.png` from the runs in `results/through_runs/` |
 | `compare_2d_3d.py` | crossing voltages of 2D and 3D side by side: `results/step5_2d_vs_3d.png` |
-| `compare_with_paper.py` | growth speed against Fig. 4 of [W21] |
+| `compare_with_paper.py` | growth speed against Fig. 4 of [W21], 20 um pieces |
+| `front_at_depth.py` | the same net with its front already deep inside a thick pellet |
+| `speed_in_thick_pellet.py` | estimate of the speed in pellets of 0.8 to 2 mm: `results/step5_speed_thick.png` |
 | `export_view.py` | packs runs into the web page that can be turned and played |
 
 `python see_the_3d_dendrite.py` in the main folder opens the 3D view.
@@ -84,7 +89,46 @@ The voltage falls with the conductivity: about 60 and 76 mV at 0.03 to 0.1 S/m, 
 
 **Grains cut through, against an experiment.** Zhang et al., *Nature* 652, 912 (2026) [Z26] found 20 +- 1 % of about 100 grains cut through in Li6.6La3Zr1.6Ta0.4O12. `cut_through_count.py` counts the model in the same way. It reaches 20 % when a boundary holds 3.05 J/m2 (0.7 um patches) or 3.14 J/m2 (0.5 um), 57 to 59 % of the grain. At 2.65 J/m2 it cuts through 8 %, at 5.3 J/m2 98 %. They estimate 20 to 33 % from their own simulations and the measured crack angles. The model has only 40 x 40 x 22 um and one flaw, so this is a rough comparison.
 
+**Why the net grows 20 to 25 times too slowly (31 Dec 2026).** The speed depends on the driving voltage at the Li front: 0.2 nm/s at 0.9 mV, 6 at 6.7 mV, 37 at 22 mV, 190 at 67 mV. In the 20 um piece this voltage is at most 7 mV at 0.4 mA/cm2. Deep inside a pellet of [W21] (0.8 to 2 mm) it is ten times higher or more. `speed_in_thick_pellet.py` carries this over, with nothing fitted to [W21]:
+
+| speed (nm/s) at 0.1 / 0.2 / 0.3 / 0.4 mA/cm2 | |
+|---|---|
+| model, 20 um piece | 0.7 / 2.2 / 4.2 / 6.5 |
+| estimate, 1.4 mm, net across the whole pellet | 6.5 / 16 / 26 / 37 |
+| estimate, 1.4 mm, separate dendrites 20 um wide | 12 / 35 / 65 / 99 |
+| measured [W21] | 15 / 56 / 82 / 131 |
+
+A net across the whole pellet cannot reach the measured speed at any thickness: with all the current it would grow at 69 nm/s at 0.4 mA/cm2. Separate dendrites also draw current from the LLZO around them. Direct 3D runs with the front at 300 um (`front_at_depth.py`): 22 to 49 nm/s for the full net, 77 to 102 nm/s for separate dendrites.
+Weak points: the estimate gives faster growth in thicker pellets (about twice from 0.8 to 2 mm), while [W21] find the same speed; above 67 mV the speed law is extended, not calculated; and the pressure deep inside (100 to 280 MPa at 300 um) may crack boundaries, which is left out.
+
 **Dead ends in the net (`channel_growth.py`).** Li started in eight channels that end inside the LLZO, 3 to 13 um deep, at 0.4 mA/cm2. It stopped in all of them, at 46 to 57 MPa, several times below what would crack the LLZO. The net-like dendrite therefore needs channels that already lead across. With 30 % of boundaries open 4 of 8 structures have such a way, with 70 % all have (`channels_across.py`).
+
+**Every boundary with its own fracture energy (31 Dec 2026, review section 2.4).** Before, all boundaries had the same mean, with +-10 % from place to place. `Grains(..., between=.5, order='upright')` gives each boundary its own value; `own_toughness.py` makes this table (ten grain structures, 5 um flaw, mean over all boundary area 2.65 J/m2, "spread" = standard deviation / mean, log-normal).
+
+| boundaries | starts at (mV) | against all alike (95 % range) | speed 6 to 8.5 um at 90 mV | energy of the boundaries broken (J/m2) | new patches at 8.5 um |
+|---|---|---|---|---|---|
+| all alike | 66 | | | 2.65 | 213 |
+| spread 25 %, random | 66 | x 0.99 (0.93 to 1.06) | x 0.88 (0.75 to 1.03) | 2.40 | 232 |
+| spread 50 %, random | 64 | x 0.96 (0.89 to 1.04) | x 0.91 (0.66 to 1.24) | 1.86 | 306 |
+| spread 50 %, weak ones upright | 58 | x 0.87 (0.80 to 0.94) | x 1.10 (0.96 to 1.26) | 1.86 | 237 |
+| spread 50 %, weak ones flat (9 structures) | 66 | x 1.01 (0.91 to 1.11) | x 0.79 (0.64 to 0.98) | 1.97 | 399 |
+| all alike at 1.8 J/m2 | 54 | x 0.82 (0.80 to 0.84) | x 1.27 (1.19 to 1.36) | 1.80 | 266 |
+
+The crack does pick the weak boundaries, but a random spread does not lower the starting voltage measurably, although boundaries that are all that weak would lower it by 18 %. Where the weak ones lie matters: upright they lower the voltage by 13 %, flat they make the crack spread sideways and slow it down.
+Weak points: the spread is an assumption, nobody has measured it for LLZO. The flaw stands in upright boundaries, so its own boundaries are weak in the upright case (2.0 J/m2 on average) and tough in the flat case (3.2); part of the difference comes from there. One flaw per structure, one draw of values per structure.
+
+**Is the crack rule right? (31 Dec 2026, review section 2.7)** `crack_rule.py` makes the numbers below.
+- *Another fracture model.* `phase_field.py` breaks the same round flaw in the same grains with the same even pressure, but has no list of directions, no fitted factor, no drag and no refused patches. Share of the new crack in boundaries, six grain structures, measured the same way in both (the measure misses corners, so it does not reach 100 %):
+
+| boundary (J/m2) | 1.59 | 2.65 | 3.3 | 4.0 | 5.3 |
+|---|---|---|---|---|---|
+| crack rule of this model | 81 % | 79 % | 66 % | 19 % | 13 % |
+| phase field | 76 % | 76 % | 63 % | 39 % | 19 % |
+
+  At 4 J/m2 this model leaves the boundaries too early; a finer phase-field grid (three structures) keeps that gap, 40 against 22 %. Results between about 3.5 and 5 J/m2 are therefore uncertain.
+- *One flat boundary.* It turns the crack below 0.72 / 0.57 / 0.53 / 0.23 of the grain energy at 30 / 45 / 60 / 90 degrees. Phase field, finest grid: 0.62 / 0.51 / 0.40 / 0.29. Its values still fall by 0.03 to 0.09 when the grid is made twice as fine, so they are good to about 0.1.
+- *Sliding drag* (`DRAG`, .04). From .02 to .16 the starting voltage rises from 63 to 69 mV (2.65 J/m2) and from 79 to 82 mV (5.3 J/m2), six structures. Tough / weak stays at 1.18 to 1.25.
+- *Refused patches.* 25 of 123188 in the 391 earlier runs with all properties. In 249 newer runs 15 of 59494, 13 of them inside grains. They do not steer the cracks.
 
 First runs, three grain structures, one reaction rate everywhere (90 mV): 59 to 66 % along boundaries at 3.3, 26 to 41 % at 4.0, 11 to 17 % at 4.6 J/m2. Three flaws (`FLAWS=3`, 2.65 J/m2, 80 mV) join into one sheet after 98 s. No run crossed 22 um within its time limit (deepest 19.8 um). Runs: `results/through_runs.zip`.
 ### Not included
