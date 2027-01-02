@@ -1,0 +1,26 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environments
+.venv/
+venv/
+
+# macOS
+.DS_Store
+
+# Simulation outputs
+*.npz
+*.npy
+*.data
+
+# Logs and intermediate outputs
+*.jsonl
+*.log
+
+# Generated archives
+*.zip
+
+# Keep important visual results
+# PNG and GIF files are NOT ignored
