@@ -7,6 +7,7 @@ Each event loop:
   Eq. 5         force balance of the spring network, plane-strain stiffness of LLZO, softer in boundaries
   Eq. 6         energy psi = f.du/2 of each element per lattice spacing; above its own threshold and in tension it breaks for good
   growth        broken elements joined to the electrode fill with Li and start to plate
+Do not use the crack TIME of this model: without a flaw the pull on the LLZO is thousands of times too small (crack_without_flaw.py), and the time follows from the share F_V picked below.  Times that start from a flaw: step5_3d/large_flaw.py.
 Time to the next break is solved exactly (fields are linear in time between breaks), so there is no time-step error.
 """
 import os, sys, time; H_ = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.join(H_, '..'), os.path.join(H_, '..', 'step1_structure')]

@@ -5,11 +5,11 @@ usage:  patch_size.py                       table and results/step5_patch_size.p
         patch_size.py find 1 0.5            starting voltages of one structure, both energies, in 5 mV steps (0.7 um: minutes, 0.35 um: about an hour)
         patch_size.py round                 pressure a growing round crack needs, against theory, by its radius in patches"""
 import os, sys; H = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [H, os.path.join(H, '..')]
-import numpy as np, through_grains as T; from scipy.spatial import cKDTree; import scipy.sparse as sp; from scipy.sparse.csgraph import connected_components
+import numpy as np, through_grains as T, run_end as E; from scipy.spatial import cKDTree; import scipy.sparse as sp; from scipy.sparse.csgraph import connected_components
 R = os.path.join(H, '..', 'results'); D = (.7, .5, .35); FILE = R + '/starting_voltages_same_flaw.txt'
 def common_flaw(g):
     """the flaw of `through_grains.flaw` for all patch sizes: same boundary to start from, and only the part that every patch size covers"""
-    ref = T.flaw(g, .7e-6)[0]; same = lambda f: (lambda q: len(q[0]) == len(ref[0]) and np.allclose(q[0], ref[0]))(T.flaw(g, .7e-6, on=int(f))[0]); near = [f for f in np.unique(ref[3]) if g.polys[f][:, 2].min() < 1e-9 and abs(g.nf[f][2]) < .5]; on = next(int(f) for f in near if same(f)); S = {d: T.flaw(g, d * 1e-6, on=on)[0] for d in D}; out = {}
+    ref = T.flaw(g, .7e-6)[0]; same = lambda f: (lambda q: len(q[0]) == len(ref[0]) and np.allclose(q[0], ref[0]))(T.flaw(g, .7e-6, on=int(f))[0]); near = [f for f in np.unique(ref[3]) if g.polys[f][:, 2].min() < 1e-9 and abs(g.nf[f][2]) < .5 and np.ptp(g.polys[f][:, 2]) > 1e-6]; on = next(int(f) for f in near if same(f)); S = {d: T.flaw(g, d * 1e-6, on=on)[0] for d in D}; out = {}
     for d in D:
         k = np.ones(len(S[d][0]), bool)
         for e in D:
@@ -17,8 +17,8 @@ def common_flaw(g):
         q = [a[k] for a in S[d]]; e = cKDTree(q[0]).query_pairs(1.35 * d * 1e-6, output_type='ndarray'); _, lab = connected_components(sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (len(q[0]),) * 2)); big = lab == np.bincount(lab).argmax(); out[d] = [a[big] for a in q]
     return out
 def grow(G, volt, seed, d, wall=6000):
-    g = T.Grains(seed, G, L=40e-6); o = T.run(g, volt / 1e3, common_flaw(T.Grains(seed, 2.65, L=40e-6))[d], d * 1e-6, wall=wall, stop=9.1e-6); deep = o['hist'][-1, 2] * 1e6; grew = o['why'] == 'depth' or deep >= 8.95
-    print('%.2f J/m2 %g mV structure %d, %.2f um: %s, %.1f um deep after %.0f s, %.0f s of computer time' % (G, volt, seed, d, 'grows' if grew else o['why'], deep, o['hist'][-1, 0], o['secs']), flush=True); return grew
+    g = T.Grains(seed, G, L=40e-6); st = common_flaw(T.Grains(seed, 2.65, L=40e-6))[d]; o = T.run(g, volt / 1e3, st, d * 1e-6, wall=wall, stop=st[0][:, 2].max() + 4e-6 - 1e-9); top = o['x'][:o['n0'], 2].max(); end = E.outcome(o['why'], o['hist'], len(o['tb']), o['deep'] - top, 4e-6 - 1e-8)
+    print('%.2f J/m2 %g mV structure %d, %.2f um: %s, %.1f um deep after %.0f s, %.0f s of computer time' % (G, volt, seed, d, end if end != 'open' else 'open, says nothing (%s)' % o['why'], o['deep'] * 1e6, o['hist'][-1, 0], o['secs']), flush=True); return end
 def table():
     from scipy.stats import t; B = np.loadtxt(FILE); mid = lambda d, g, s: B[(B[:, 0] == d) & (B[:, 1] == g) & (B[:, 2] == s), 3:].mean(); has = lambda d, g, s: ((B[:, 0] == d) & (B[:, 1] == g) & (B[:, 2] == s)).any(); S = [s for s in range(10) if all(has(d, g, s) for d in D for g in (2.65, 5.3))]
     def ci(x): x = np.log(x); e = t.ppf(.975, len(x) - 1) * x.std(ddof=1) / np.sqrt(len(x)); return tuple(np.exp([x.mean(), x.mean() - e, x.mean() + e]))
@@ -44,7 +44,4 @@ if __name__ == '__main__':
     elif q[0] == 'round': round_crack()
     elif q[0] == 'run': grow(*map(float, q[1:3]), int(q[3]), float(q[4]))
     else:
-        for G, v in ((2.65, 65.), (5.3, 75.)):
-            up = grow(G, v, int(q[1]), float(q[2]))
-            while grow(G, v + (-5 if up else 5), int(q[1]), float(q[2])) == up: v += -5 if up else 5
-            print('START %.2f J/m2 structure %s, %s um: between %g and %g mV' % (G, q[1], q[2], *((v - 5, v) if up else (v, v + 5))), flush=True)
+        import thresholds; [thresholds.main([R + '/my_searches.jsonl', q[1], str(G), 'patch=' + q[2], 'step=5', 'guess=%g' % v]) for G, v in ((2.65, 65), (5.3, 80))]      # unclear runs set no limit there

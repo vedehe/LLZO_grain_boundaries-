@@ -1,0 +1,69 @@
+
+start: spread over the whole input range x/: 1.35 (sd of ln), scatter between grain structures 0.11, 12 % of the variance
+  Gg      S1  0.37 (0.29 to 0.46)   ST 0.40 (0.33 to 0.46)
+  chi     S1  0.32 (0.25 to 0.43)   ST 0.36 (0.30 to 0.43)
+  i0      S1  0.07 (-0.05 to 0.15)   ST 0.08 (0.05 to 0.11)
+  a0      S1  0.06 (0.00 to 0.11)   ST 0.08 (0.05 to 0.11)
+  kap     S1  0.04 (-0.06 to 0.16)   ST 0.07 (0.04 to 0.11)
+  size    S1  0.05 (0.02 to 0.08)   ST 0.05 (0.03 to 0.08)
+  li      S1  0.01 (-0.06 to 0.08)   ST 0.03 (0.02 to 0.05)
+  diff    S1  0.01 (-0.03 to 0.06)   ST 0.02 (0.01 to 0.04)
+  wet     S1  0.00 (-0.05 to 0.05)   ST 0.01 (0.01 to 0.03)
+  drag    S1 -0.00 (-0.03 to 0.02)   ST 0.01 (0.01 to 0.02)
+  spread  S1  0.01 (-0.02 to 0.03)   ST 0.00 (0.00 to 0.01)
+
+speed: spread over the whole input range x/: 2.95 (sd of ln), scatter between grain structures 0.32, 8 % of the variance
+  i0      S1  0.93 (0.89 to 0.96)   ST 0.93 (0.89 to 0.96)
+  diff    S1  0.02 (0.00 to 0.04)   ST 0.03 (0.01 to 0.05)
+  Gg      S1  0.01 (0.00 to 0.03)   ST 0.01 (0.00 to 0.03)
+  a0      S1  0.01 (0.00 to 0.02)   ST 0.01 (0.00 to 0.03)
+  size    S1  0.01 (-0.00 to 0.02)   ST 0.01 (0.00 to 0.02)
+  chi     S1  0.00 (-0.01 to 0.01)   ST 0.01 (0.00 to 0.01)
+  li      S1  0.00 (-0.00 to 0.01)   ST 0.00 (0.00 to 0.01)
+  spread  S1  0.00 (-0.00 to 0.01)   ST 0.00 (0.00 to 0.01)
+  drag    S1  0.00 (-0.00 to 0.01)   ST 0.00 (0.00 to 0.01)
+  kap     S1  0.00 (-0.00 to 0.00)   ST 0.00 (0.00 to 0.01)
+  wet     S1  0.00 (-0.00 to 0.01)   ST 0.00 (0.00 to 0.01)
+
+delay: spread over the whole input range x/: 3.05 (sd of ln), scatter between grain structures 0.31, 7 % of the variance
+  i0      S1  0.88 (0.85 to 0.91)   ST 0.89 (0.85 to 0.92)
+  size    S1  0.03 (0.01 to 0.04)   ST 0.03 (0.02 to 0.04)
+  wet     S1  0.02 (0.01 to 0.03)   ST 0.03 (0.01 to 0.04)
+  a0      S1  0.02 (0.01 to 0.04)   ST 0.03 (0.01 to 0.04)
+  diff    S1  0.02 (0.01 to 0.03)   ST 0.02 (0.01 to 0.03)
+  Gg      S1  0.01 (0.00 to 0.02)   ST 0.01 (0.00 to 0.02)
+  chi     S1  0.00 (-0.00 to 0.01)   ST 0.00 (0.00 to 0.01)
+  spread  S1  0.00 (-0.00 to 0.01)   ST 0.00 (0.00 to 0.01)
+  kap     S1  0.00 (-0.00 to 0.00)   ST 0.00 (0.00 to 0.00)
+  drag    S1  0.00 (-0.00 to 0.00)   ST 0.00 (0.00 to 0.01)
+  li      S1  0.00 (-0.00 to 0.00)   ST 0.00 (0.00 to 0.01)
+
+cut: spread over the whole input range x/: 2.03 (sd of ln), scatter between grain structures 0.31, 2 % of the variance
+  chi     S1  0.93 (0.91 to 0.95)   ST 0.96 (0.94 to 0.98)
+  spread  S1  0.03 (0.02 to 0.04)   ST 0.05 (0.04 to 0.07)
+  wet     S1  0.00 (-0.01 to 0.01)   ST 0.01 (0.00 to 0.01)
+  li      S1  0.00 (-0.00 to 0.00)   ST 0.00 (0.00 to 0.01)
+  i0      S1  0.00 (-0.00 to 0.01)   ST 0.00 (0.00 to 0.01)
+  a0      S1  0.00 (-0.00 to 0.00)   ST 0.00 (0.00 to 0.00)
+  Gg      S1  0.00 (-0.00 to 0.01)   ST 0.00 (0.00 to 0.01)
+  size    S1  0.00 (-0.00 to 0.00)   ST 0.00 (0.00 to 0.00)
+  diff    S1  0.00 (-0.00 to 0.00)   ST 0.00 (0.00 to 0.00)
+  kap     S1  0.00 (-0.00 to 0.00)   ST 0.00 (0.00 to 0.00)
+  drag    S1  0.00 (-0.00 to 0.00)   ST 0.00 (0.00 to 0.00)
+
+test on 27 runs that were not used, surrogate from 323
+  start  error 0.18, without a surrogate 0.35, scatter between grain structures alone 0.11; inside the 95 % range 93 %, inside 68 %: 59 % (27 runs)
+  speed  error 0.42, without a surrogate 1.17, scatter between grain structures alone 0.32; inside the 95 % range 94 %, inside 68 %: 56 % (16 runs)
+  delay  error 0.35, without a surrogate 1.31, scatter between grain structures alone 0.31; inside the 95 % range 96 %, inside 68 %: 67 % (27 runs)
+  cut    error 0.62, without a surrogate 2.22, scatter between grain structures alone 0.31; inside the 95 % range 93 %, inside 68 %: 74 % (27 runs)
+
+error on the test runs after adding runs (a: picked, r: random)
+  a + 0  start 0.247  speed 0.475  delay 0.422  cut 0.816
+  a +12  start 0.203  speed 0.407  delay 0.357  cut 0.797
+  a +24  start 0.176  speed 0.407  delay 0.336  cut 0.698
+  r +12  start 0.188  speed 0.418  delay 0.326  cut 0.832
+  r +24  start 0.192  speed 0.446  delay 0.328  cut 0.749
+  start  error picked / random after 24 runs: 0.91 (95 % range 0.73 to 1.14)
+  speed  error picked / random after 24 runs: 0.91 (95 % range 0.76 to 1.11)
+  delay  error picked / random after 24 runs: 1.03 (95 % range 0.83 to 1.29)
+  cut    error picked / random after 24 runs: 0.93 (95 % range 0.79 to 1.09)

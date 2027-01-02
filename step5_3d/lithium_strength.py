@@ -13,11 +13,9 @@ def ci(x):
     from scipy.stats import t; x = np.asarray(x, float); e = t.ppf(.975, len(x) - 1) * x.std(ddof=1) / np.sqrt(len(x)); return x.mean(), x.mean() - e, x.mean() + e
 def one(g, volt, flaw, wall=900):
     """one run: did it grow past 9 um; time (s) of the crack at 6 and 8.5 um; share of the new crack on boundaries; share of the plated Li that is squeezed back out"""
-    import through_grains as T; o = T.run(g, volt / 1e3, flaw, .7e-6, stop=9.1e-6, wall=wall); h = o['hist']; f = o['face'][o['n0']:]; t = [h[np.argmax(h[:, 2] >= z), 0] if (h[:, 2] >= z).any() else np.nan for z in (6e-6, 8.5e-6)]; return o['why'] == 'depth' or h[-1, 2] >= 8.95e-6, *t, (f >= 0).mean() if len(f) else np.nan, h[-1, 7] / h[-1, 8]
+    import through_grains as T, run_end as E; o = T.run(g, volt / 1e3, flaw, .7e-6, stop=9.1e-6, wall=wall); h = o['hist']; f = o['face'][o['n0']:]; t = [h[np.argmax(h[:, 2] >= z), 0] if (h[:, 2] >= z).any() else np.nan for z in (6e-6, 8.5e-6)]; return E.outcome(o['why'], h, len(f), o['deep'], 8.95e-6), *t, (f >= 0).mean() if len(f) else np.nan, h[-1, 7] / h[-1, 8]
 def find(seed, gamma, li):
-    os.environ['LI'], os.environ['DIFF'] = (li + '+D0').split('+D')[:2]; import through_grains as T, patch_size as S; flaw = S.common_flaw(T.Grains(seed, 2.65, L=40e-6))[.7]; g = T.Grains(seed, gamma, L=40e-6); volt = 65.; up = one(g, volt, flaw)[0]; st = -5 if up else 5
-    while one(g, volt + st, flaw)[0] == up and 5 < volt < 300: volt += st
-    lo, hi = (volt + st, volt) if up else (volt, volt + st); q = one(g, 90., flaw); print('Li structure J/m2  stops grows  at 90 mV: t(6 um) t(8.5 um) share_on_boundaries share_squeezed_back\n%s %d %g  %g %g  %.1f %.1f %.3f %.3f' % (li, seed, gamma, lo, hi, *q[1:]))
+    os.environ['LI'], os.environ['DIFF'] = (li + '+D0').split('+D')[:2]; import through_grains as T, patch_size as S; from own_toughness import bracket; flaw = S.common_flaw(T.Grains(seed, 2.65, L=40e-6))[.7]; g = T.Grains(seed, gamma, L=40e-6); lo, hi = bracket(lambda v: one(g, v, flaw)[0], 65.); q = one(g, 90., flaw); print('Li structure J/m2  stops grows  at 90 mV: t(6 um) t(8.5 um) share_on_boundaries share_squeezed_back\n%s %d %g  %g %g  %.1f %.1f %.3f %.3f' % (li, seed, gamma, lo, hi, *q[1:]))
 def table():
     D = {}
     for l in open(FILE):

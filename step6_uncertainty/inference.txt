@@ -1,0 +1,79 @@
+single crystal 0.6 MPa m^.5 = 2.2 J/m2, 1.0 = 6.2, operando 1.5 to 1.8 = 14 to 20 J/m2
+
+before (effective draws 32768, correlation of boundary energy and flaw depth -0.00)
+   boundary energy (J/m2)     2.82 (0.767 to 7.58)
+   grain energy (J/m2)        4.29 (2.37 to 7.75)
+   boundary / grain           0.7 (0.225 to 1.18)
+   flaw depth (um)            6.25 (4.59 to 7.91)
+   Li strength / bulk         10 (1.12 to 89.1)
+   exchange current / [B20]   1 (0.112 to 8.91)
+   wetted share               0.001 (1.26e-05 to 0.0794)
+   starting voltage (mV)      55.7 (31.9 to 96.8)
+
+share cut through (effective draws 11500, correlation of boundary energy and flaw depth 0.02)
+   boundary energy (J/m2)     2.66 (1.19 to 5.71)
+   grain energy (J/m2)        4.27 (2.37 to 7.75)
+   boundary / grain           0.619 (0.399 to 0.933)
+   flaw depth (um)            6.33 (4.59 to 7.92)
+   Li strength / bulk         10.9 (1.13 to 89.9)
+   exchange current / [B20]   1.03 (0.112 to 8.98)
+   wetted share               0.000622 (1.2e-05 to 0.0757)
+   starting voltage (mV)      55.6 (36 to 95.8)
+
+grew at 50 mV + conductivity (effective draws 4421, correlation of boundary energy and flaw depth 0.14)
+   boundary energy (J/m2)     1.88 (0.659 to 5.01)
+   grain energy (J/m2)        3.37 (2.34 to 6.75)
+   boundary / grain           0.529 (0.213 to 1.16)
+   flaw depth (um)            6.56 (4.63 to 7.94)
+   Li strength / bulk         8.71 (1.12 to 86.8)
+   exchange current / [B20]   0.919 (0.114 to 8.58)
+   wetted share               0.00132 (1.3e-05 to 0.0808)
+   starting voltage (mV)      43.8 (30.9 to 61.5)
+
+both (effective draws 1549, correlation of boundary energy and flaw depth 0.16)
+   boundary energy (J/m2)     1.94 (1.01 to 3.9)
+   grain energy (J/m2)        3.23 (2.34 to 6.09)
+   boundary / grain           0.597 (0.334 to 0.863)
+   flaw depth (um)            6.63 (4.66 to 7.94)
+   Li strength / bulk         9.45 (1.13 to 87.1)
+   exchange current / [B20]   1 (0.114 to 8.76)
+   wetted share               0.000866 (1.25e-05 to 0.0798)
+   starting voltage (mV)      44.2 (33.9 to 61.6)
+
+both + single-crystal toughness 0.6 (effective draws 1211, correlation of boundary energy and flaw depth 0.11)
+   boundary energy (J/m2)     1.78 (0.953 to 3.28)
+   grain energy (J/m2)        2.94 (2.33 to 4.94)
+   boundary / grain           0.597 (0.337 to 0.863)
+   flaw depth (um)            6.55 (4.65 to 7.94)
+   Li strength / bulk         9.84 (1.15 to 87.3)
+   exchange current / [B20]   1.01 (0.114 to 8.76)
+   wetted share               0.000827 (1.24e-05 to 0.079)
+   starting voltage (mV)      43.1 (33.5 to 56.7)
+
+both + polycrystal toughness 1.0 (effective draws 1132, correlation of boundary energy and flaw depth 0.20)
+   boundary energy (J/m2)     2.71 (1.36 to 4.78)
+   grain energy (J/m2)        4.61 (2.91 to 7.05)
+   boundary / grain           0.595 (0.318 to 0.863)
+   flaw depth (um)            6.89 (4.72 to 7.95)
+   Li strength / bulk         8.02 (1.1 to 85.8)
+   exchange current / [B20]   0.961 (0.113 to 8.63)
+   wetted share               0.00103 (1.29e-05 to 0.0806)
+   starting voltage (mV)      50.1 (36.6 to 67.8)
+
+before                                   inputs 0.29, surrogate 0.09, grain structure 0.11, all 0.32
+share cut through                        inputs 0.27, surrogate 0.08, grain structure 0.11, all 0.30
+grew at 50 mV + conductivity             inputs 0.18, surrogate 0.10, grain structure 0.11, all 0.23
+both                                     inputs 0.15, surrogate 0.09, grain structure 0.11, all 0.21
+both + single-crystal toughness 0.6      inputs 0.13, surrogate 0.09, grain structure 0.11, all 0.20
+both + polycrystal toughness 1.0         inputs 0.16, surrogate 0.09, grain structure 0.11, all 0.21
+
+share of the variance removed (120 invented experiments, 5 cells each)
+measured                boundary energy (J/m2)    grain energy (J/m2)       boundary / grain          flaw depth (um)           Li strength / bulk      
+speed                   18 %                      15 %                      5 %                       2 %                       1 %                       effective draws, median 1809
+delay                   26 %                      17 %                      11 %                      2 %                       0 %                       effective draws, median 1820
+start                   60 %                      32 %                      24 %                      6 %                       -0 %                      effective draws, median 3363
+cut                     50 %                      1 %                       85 %                      0 %                       0 %                       effective draws, median 2690
+speed + start           66 %                      37 %                      28 %                      8 %                       0 %                       effective draws, median 683
+cut + start             75 %                      47 %                      87 %                      9 %                       1 %                       effective draws, median 1033
+cut + start + tough     83 %                      71 %                      87 %                      12 %                      1 %                       effective draws, median 688
+all                     86 %                      74 %                      87 %                      16 %                      3 %                       effective draws, median 79

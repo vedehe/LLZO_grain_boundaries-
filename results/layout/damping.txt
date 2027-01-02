@@ -1,0 +1,14 @@
+spread 25 %        4 um  lithium/mechanics 0.66 (0.18 to 0.86)   scatter of ln between structures: 0.05 / 0.33
+spread 25 %        6 um  lithium/mechanics 0.76 (0.26 to 0.97)   scatter of ln between structures: 0.05 / 0.29
+spread 50 %        4 um  lithium/mechanics 0.53 (0.42 to 0.65)   scatter of ln between structures: 0.10 / 0.34
+spread 50 %        6 um  lithium/mechanics 0.61 (0.43 to 0.83)   scatter of ln between structures: 0.10 / 0.42
+spread 100 %       4 um  lithium/mechanics 0.56 (0.29 to 0.88)   scatter of ln between structures: 0.13 / 0.50
+spread 100 %       6 um  lithium/mechanics 0.55 (0.33 to 0.70)   scatter of ln between structures: 0.09 / 0.56
+also at the flaw   4 um  lithium/mechanics 0.66 (0.50 to 0.81)   scatter of ln between structures: 0.12 / 0.31
+also at the flaw   6 um  lithium/mechanics 0.62 (0.46 to 0.77)   scatter of ln between structures: 0.10 / 0.43
+weak 1.06          4 um  lithium/mechanics 0.57 (0.40 to 0.80)   scatter of ln between structures: 0.10 / 0.37
+weak 1.06          6 um  lithium/mechanics 0.46 (0.23 to 0.83)   scatter of ln between structures: 0.08 / 0.40
+soft lithium       4 um  lithium/mechanics 0.34 (0.26 to 0.43)   scatter of ln between structures: 0.09 / 0.29
+soft lithium       6 um  lithium/mechanics 0.38 (0.25 to 0.51)   scatter of ln between structures: 0.10 / 0.36
+grains 7.5 um      4 um  lithium/mechanics 0.36 (0.29 to 0.48)   scatter of ln between structures: 0.06 / 0.29
+grains 7.5 um      6 um  lithium/mechanics 0.42 (0.30 to 0.66)   scatter of ln between structures: 0.07 / 0.38

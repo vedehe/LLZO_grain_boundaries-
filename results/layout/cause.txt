@@ -1,0 +1,16 @@
+
+to 4 um, [8 8] structures
+  lithium as it is            path 0.67  column 0.83   effect against the control 0.46 (0.32 to 0.73)
+  uptake held                 path 0.63  column 0.88   effect against the control 0.47 (0.32 to 0.75)
+  easy flow, uptake held      path 0.48  column 0.67   effect against the control 0.89 (0.72 to 1.28)
+  control without lithium     path 0.43  column 0.65   effect against the control 1.00 (1.00 to 1.00)
+  control, filled ~ area^0.53 path 0.51  column 0.70   effect against the control 0.81 (0.79 to 0.85)
+  easy flow gives back 0.43 (0.28 to 0.65) of the mechanical effect
+
+to 6 um, [7 7] structures
+  lithium as it is            path 0.65  column 0.84   effect against the control 0.43 (0.29 to 0.68)
+  uptake held                 path 0.59  column 0.84   effect against the control 0.49 (0.35 to 0.76)
+  easy flow, uptake held      path 0.56  column 0.69   effect against the control 0.68 (0.43 to 0.99)
+  control without lithium     path 0.40  column 0.61   effect against the control 1.00 (1.00 to 1.00)
+  control, filled ~ area^0.53 path 0.50  column 0.69   effect against the control 0.76 (0.73 to 0.81)
+  easy flow gives back 0.19 (-0.11 to 0.45) of the mechanical effect

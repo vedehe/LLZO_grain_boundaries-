@@ -1,0 +1,9 @@
+"""Where the time goes: time = lithium in the crack / rate at which the crack takes it up.  Same-structure ratios to all boundaries alike, and lithium against the mechanical control over all layouts.  usage: why.py main.jsonl mech.jsonl"""
+import sys, numpy as np, effects as E; from scipy.stats import spearmanr
+D = [d for d in E.load(sys.argv[1]) if d['t']['6']]; M = E.load(sys.argv[2])
+G = {'time': lambda d: d['t_end'], 'Li in crack': lambda d: d['kept'], 'uptake rate': lambda d: d['kept'] / d['t_end'], 'area': lambda d: d['area'], 'mean width': lambda d: d['kept'] / d['area'], 'peak pressure': lambda d: d['pmax'], 'broken J/m2': lambda d: d['broken'], 'boundary share': lambda d: d['share']}
+E.table(D, G, 'with lithium, at the end (6 um)'); a = E.ratios(D, E.GET['crack 6 um']); b = E.ratios(M, E.MECH['volume 6 um']); b4 = E.ratios(M, E.MECH['volume 4 um']); K = [k for k in a if k in b]
+x, y, x4 = (np.array([np.mean(list(q[k].values())) for k in K]) for q in (b, a, b4)); print('\nlayout means, ln(ratio): with lithium = %.2f x mechanical (volume to 6 um), r %.2f, rank r %.2f; against the volume to 4 um: %.2f, r %.2f' % ((x @ y) / (x @ x), np.corrcoef(x, y)[0, 1], spearmanr(x, y)[0], (x4 @ y) / (x4 @ x4), np.corrcoef(x4, y)[0, 1]))
+X, Y = map(np.array, zip(*[(b[k][s], a[k][s]) for k in K for s in a[k] if s in b[k]])); print('single structures: slope %.2f, r %.2f, n %d; spread of ln(ratio): lithium %.2f, mechanical %.2f' % (X @ Y / (X @ X), np.corrcoef(X, Y)[0, 1], len(X), Y.std(), X.std()))
+q = [d for d in D if d['layout'] != 'same']; ref = {d['structure']: d['t']['6'] for d in D if d['layout'] == 'same'}; z = np.array([np.log(d['t']['6'] / ref[d['structure']]) for d in q]); print('\nwhich measure of the layout goes with the time (rank r over %d runs):' % len(q))
+for m in sorted(k for k in q[0] if k.startswith('m_')): v = np.array([d[m] for d in q], float); ok = np.isfinite(v); print('  %-10s %.2f' % (m[2:], spearmanr(v[ok], z[ok])[0]))

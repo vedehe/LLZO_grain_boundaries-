@@ -17,13 +17,36 @@ def onto(s1, s2, psi, tw):
     """energy of a front with tension s1 and shear s2 ahead of it that turns by psi (and twists by tw) onto a boundary, in the same units as s1^2"""
     c = np.cos(psi / 2); k1 = c * (s1 * c**2 - 1.5 * s2 * np.sin(psi)); k2 = .5 * c * (s1 * np.sin(psi) + s2 * (3 * np.cos(psi) - 1)); return (k1 > 0) * (k1**2 + k2**2) * ((np.cos(tw)**2 + 2 * NU * np.sin(tw)**2)**2 + ((1 - 2 * NU) * np.sin(tw) * np.cos(tw))**2 / (1 - NU))
 strong, extra_flow = N.strong, N.extra_flow                          # size effect and diffusion of Li: LI and DIFF, see net_dendrite.py
-def flow(w, dp, dist, edge, top=20.):
+def flow(w, dp, dist, edge, top=None):
     """creeping Li in a gap w (as in net_dendrite.flow); above 20 times the reference stress the law goes on as a straight line, so that the solver stays stable (such Li moves within a millisecond anyway)"""
-    M = N.M_CREEP; n = 1 / M; k = 1e6 / np.sqrt(3) * strong(w); q = w / (2 * k * dist); s = abs(dp) * q; c = edge * w**2 / 2 * n / (2 * n + 1) * np.sqrt(3) * N.A_CREEP; b = np.minimum(s, top); sl = M * b**(M - 1); z = extra_flow(w, dist, edge); return c * (b**M + sl * (s - b)) * np.sign(dp) + z * dp, c * sl * q + z
+    top = top or SET['top']; M = N.M_CREEP; n = 1 / M; k = 1e6 / np.sqrt(3) * strong(w); q = w / (2 * k * dist); s = abs(dp) * q; c = edge * w**2 / 2 * n / (2 * n + 1) * np.sqrt(3) * N.A_CREEP; b = np.minimum(s, top); sl = M * b**(M - 1); z = extra_flow(w, dist, edge); return c * (b**M + sl * (s - b)) * np.sign(dp) + z * dp, c * sl * q + z
 def turn(s1, s2):
     """largest hoop tension: angle by which a front with tension s1 and shear s2 ahead of it turns inside a grain, and the tension it then feels"""
     with np.errstate(all='ignore'): q = np.where(abs(s2) < 1e-3 * abs(s1), 0., 2 * np.arctan((s1 - np.sqrt(s1**2 + 8 * s2**2)) / np.where(s2 == 0, 1, 4 * s2)))
     q = np.clip(q, -1.2, 1.2); return q, np.cos(q / 2) * (s1 * np.cos(q / 2)**2 - 1.5 * s2 * np.sin(q))
+# numerical choices, each can be changed: SET="wet=1e-4,top=40" (results of varying them one at a time: README, second outside review)
+#   wet     share of an empty patch next to Li that takes part in the reaction, so that Li can enter it        top     above this many times the reference stress the creep law goes on as a straight line
+#   link    patches closer than this many spacings exchange Li        accept  a patch opens at this energy released / fracture energy        events  most patches opened in one step
+#   every   steps between two solutions of the electric field (always solved again when the crack grows)        grid    cell of the electric field (um)
+SET = dict(wet=1e-3, top=20., link=1.35, accept=.97, events=5, every=5, grid=1.25); SET.update({k: float(v) for k, v in (q.split('=') for q in os.environ.get('SET', '').split(',') if q)}); assert len(SET) == 7, 'unknown name in SET'
+class Solve:
+    """A x = b by a single-precision LU, kept while it is still good, and corrected in double precision to 1e-10; falls back to the ordinary solver.  Only faster, same answer"""
+    def __init__(s): s.k = None
+    def __call__(s, J, k, b):
+        from scipy.linalg import lu_factor, lu_solve
+        A = J[np.ix_(k, k)]
+        if len(k) < 150: return np.linalg.solve(A, b)
+        n0 = np.linalg.norm(b); have = s.k is not None and len(s.k) == len(k) and (s.k == k).all()
+        for fresh in ((False, True) if have else (True,)):
+            r0 = 1 / np.maximum(abs(A).max(1), 1e-300) if fresh else s.r
+            if fresh: s.lu = lu_factor((A * r0[:, None]).astype('f4'), check_finite=False); s.k, s.r = k.copy(), r0
+            x = np.zeros(len(b)); r = b; last = n0
+            for _ in range(25):
+                q = r * s.r; m = abs(q).max() or 1.; x = x + m * lu_solve(s.lu, (q / m).astype('f4'), check_finite=False); r = b - A @ x; e = np.linalg.norm(r)
+                if e <= 1e-10 * n0: return x
+                if not e < .3 * last: break
+                last = e
+        return np.linalg.solve(A, b)
 Z = (np.array([1, 1, -1.]), np.zeros(3))                            # the electrode face as a mirror plane
 class Grains:
     """3D Voronoi grains: which grain a point is in, and the flat boundaries between them
@@ -40,7 +63,15 @@ class Grains:
             z = np.random.default_rng(seed + 900).normal(0, 1, len(s.polys))
             if order != 'random': up = abs(s.nf[:, 2]); z = np.sort(z)[np.argsort(np.argsort(up if order == 'upright' else -up))]          # weakest value to the most upright (or the flattest) boundary
             s.own = np.exp(np.sqrt(np.log(1 + between**2)) * z); s.own /= np.average(s.own, weights=s.area)
-    def psi(s, x, f): gb = f >= 0; j = (x / .6e-6).astype(int) % 64; return np.where(gb, s.gamma * s.own[f], GRAIN) * s.noise[gb.astype(int), j[:, 0], j[:, 1], j[:, 2]]
+    def fix(s, x, radius, gamma=None):
+        """boundaries within `radius` of the points x (the starting flaw) all get the energy gamma (default: the mean), whatever the rest of them has"""
+        s.hold_near = cKDTree(x), radius, s.gamma if gamma is None else gamma
+    hold_near = None
+    def psi(s, x, f):
+        q = s.psi0(x, f)
+        if s.hold_near is not None: T_, r, G = s.hold_near; k = (f >= 0) & (T_.query(x)[0] < r); q[k] *= G / (s.gamma * s.own[f[k]])
+        return q
+    def psi0(s, x, f): gb = f >= 0; j = (x / .6e-6).astype(int) % 64; return np.where(gb, s.gamma * s.own[f], GRAIN) * s.noise[gb.astype(int), j[:, 0], j[:, 1], j[:, 2]]
     def inside(s, f, x, tol): o, h = s.edge[f]; return bool((o @ x - h).max() < tol)
 DRAG = float(os.environ.get('DRAG', .04)); SLIP = [1, 1 - NU / 2 + DRAG, 1 - NU / 2 + DRAG]; HOLDS = float(os.environ.get('HOLDS', .4))                         # sliding faces drag a little (.04): without it a piece of LLZO cut out all round floats freely and the equations have no solution.  HOLDS: a new patch is refused if what holds it falls below this share of a lone patch (`crack_rule.py` varies both)
 HOLD0 = 9.45                                                        # the same sum on a regular lattice
@@ -193,16 +224,18 @@ def boundary_points(g, h=.3e-6):
         x, n, a = N.plane_points(q, h, rng)
         if a > 0: x = x if len(x) else q.mean(0)[None]; X.append(x); N_.append(np.tile(n, (len(x), 1))); A.append(np.full(len(x), a / len(x)))
     return np.vstack(X), np.vstack(N_), np.concatenate(A)
-def run(g, volt, start, d, kappa=.03, wall=2400, nmax=3000, tmax=8e3, log=None, stop=None, reaction='own', conduct='own', rgb=None, slow=1.):
+def run(g, volt, start, d, kappa=.03, wall=2400, nmax=3000, tmax=8e3, log=None, stop=None, reaction='own', conduct='own', rgb=None, slow=1., contrast=None, first=False):
     """plating, Li flow, opening and cracking in time (equations as in net_dendrite.run)
     reaction  'own': crack faces on a boundary use the exchange current of the boundary, faces inside a grain that of the grain;  'same': the boundary value everywhere (all runs before 30 Dec 2026)
     conduct   'own': boundaries are 10 nm thick and conduct K_RATIO times as well as grains (as in step 4);  'same': one conductivity
+    contrast  boundary faces react this many times faster than grain faces (default: that of the constants, 1.34); the grain keeps its rate
+    first     stop at the first break
     slow      waits this many times longer before a crack counts as stopped (needed when a low conductivity makes everything slower)
     rgb       resistance of a boundary in ohm m2, instead of the value that follows from 10 nm and K_RATIO"""
-    x, n, u, face = start; c = Crack(x, n, u, d, g, face, images=[Z], box=np.array([g.L, g.L, g.H])); n0 = len(x); edge = d / np.sqrt(3); extra = rgb if rgb is not None else P.GB_THICK / kappa * (1 / P.K_RATIO - 1); f = N.Field(dict(x=x, L=g.L, H=g.H, kappa=kappa, ny=int(round(g.L / 1.25e-6)), sheets=(*boundary_points(g), extra * kappa) if conduct == 'own' else None), volt); react = lambda face: np.where(face >= 0, P.I0_GB, P.I0_BULK) if reaction == 'own' else np.full(len(face), P.I0_GB); i0 = react(face); PS = 1e8; stop = stop or g.H - .8 * d
-    vol, p = np.zeros(n0), np.zeros(n0); hist, tb, snaps = [], [], []; t = ext = plated = 0.; dt = 1e-2; steps = 0; why = 'limit'; t0 = time.time()
+    x, n, u, face = start; c = Crack(x, n, u, d, g, face, images=[Z], box=np.array([g.L, g.L, g.H])); n0 = len(x); edge = d / np.sqrt(3); extra = rgb if rgb is not None else P.GB_THICK / kappa * (1 / P.K_RATIO - 1); f = N.Field(dict(x=x, L=g.L, H=g.H, kappa=kappa, ny=int(round(g.L / SET['grid'] / 1e-6)), sheets=(*boundary_points(g), extra * kappa) if conduct == 'own' else None), volt); react = lambda face: np.where(face >= 0, P.I0_GB if contrast is None else contrast * P.I0_BULK, P.I0_BULK) if reaction == 'own' else np.full(len(face), P.I0_GB); i0 = react(face); PS = 1e8; stop = stop or g.H - .8 * d
+    vol, p = np.zeros(n0), np.zeros(n0); hist, tb, snaps = [], [], []; t = ext = plated = 0.; dt = 1e-2; steps = 0; why = 'limit'; t0 = time.time(); fast = Solve(); over = np.zeros(4)      # over: how often and how much Li flows beyond the straight-line limit `top`
     def refresh():
-        M = len(c.x); e = c.T.query_pairs(1.35 * d, output_type='ndarray'); j = np.minimum((c.x / f.h).astype(int), [f.nx - 1, f.nx - 1, f.nz - 1]); f.cell = (j[:, 0] * f.nx + j[:, 1]) * f.nz + j[:, 2]; return c.G[::3, ::3] / c.A[:, None], c.G[:, ::3].copy(), e[:, 0], e[:, 1], np.linalg.norm(c.x[e[:, 0]] - c.x[e[:, 1]], axis=1), c.x[:, 2] < .75 * d, c.A.copy()
+        M = len(c.x); e = c.T.query_pairs(SET['link'] * d, output_type='ndarray'); j = np.minimum((c.x / f.h).astype(int), [f.nx - 1, f.nx - 1, f.nz - 1]); f.cell = (j[:, 0] * f.nx + j[:, 1]) * f.nz + j[:, 2]; return c.G[::3, ::3] / c.A[:, None], c.G[:, ::3].copy(), e[:, 0], e[:, 1], np.linalg.norm(c.x[e[:, 0]] - c.x[e[:, 1]], axis=1), c.x[:, 2] < .75 * d, c.A.copy()
     def implicit(dt, p, vol, eta, wl):
         M = len(p); V0 = C.diagonal().mean() * A0 * PS; r_ = np.arange(M)
         def res(p, jac=True):
@@ -212,7 +245,7 @@ def run(g, volt, start, d, kappa=.03, wall=2400, nmax=3000, tmax=8e3, log=None, 
         for it in range(40):
             R, Jm, qm, i_ = res(p); a = p / PS > R / V0; F = np.where(a, R / V0, p / PS); err = abs(F).max()
             if err < 1e-6: break
-            dp = -p.copy(); k = np.where(a)[0]; rhs = -R[k] + (Jm[np.ix_(k, np.where(~a)[0])] @ p[~a] if (~a).any() else 0); dp[k] = np.linalg.solve(Jm[np.ix_(k, k)], rhs) if len(k) else 0; s = 1.
+            dp = -p.copy(); k = np.where(a)[0]; rhs = -R[k] + (Jm[np.ix_(k, np.where(~a)[0])] @ p[~a] if (~a).any() else 0); dp[k] = fast(Jm, k, rhs) if len(k) else 0; s = 1.
             for _ in range(8):
                 q = np.maximum(p + s * dp, 0); e2 = abs(np.minimum(q / PS, res(q, False)[0] / V0)).max()
                 if e2 < err * (1 - .1 * s): break
@@ -234,8 +267,10 @@ def run(g, volt, start, d, kappa=.03, wall=2400, nmax=3000, tmax=8e3, log=None, 
         return p
     C, Gn, I, J, dist, mouth, A0 = refresh(); last = 0; fails = 0
     while True:
-        w = np.maximum(C @ p, 0); fill = np.where(p > 0, 1., np.clip(vol / np.maximum(w * A0, 1e-30), 0, 1)); near = np.zeros(len(p)); np.maximum.at(near, I, fill[J]); np.maximum.at(near, J, fill[I]); near[mouth] = 1; wl = A0 * np.clip(fill + 1e-3 * near, 0, 1)
-        if steps % 5 == 0 or last != len(p): eta = f.update(np.arange(len(p)), p, wl, i0); last = len(p)
+        w = np.maximum(C @ p, 0); fill = np.where(p > 0, 1., np.clip(vol / np.maximum(w * A0, 1e-30), 0, 1)); near = np.zeros(len(p)); np.maximum.at(near, I, fill[J]); np.maximum.at(near, J, fill[I]); near[mouth] = 1; wl = A0 * np.clip(fill + SET['wet'] * near, 0, 1)
+        if steps % int(SET['every']) == 0 or last != len(p):
+            try: eta = f.update(np.arange(len(p)), p, wl, i0); last = len(p)
+            except N.NoField as e: why = 'field'; print(e, flush=True); break
         tries = 0
         while True:
             pn, vn, good, dx, pl, it, err = implicit(dt, p, vol, eta, wl)
@@ -249,20 +284,23 @@ def run(g, volt, start, d, kappa=.03, wall=2400, nmax=3000, tmax=8e3, log=None, 
                 else: dt *= .3
             if dt < 1e-12: why = 'time step'; break
         if why == 'time step': break
-        p, vol = pn, vn; t += dt; ext += dx; plated += pl.sum(); steps += 1; w = np.maximum(C @ p, 0); front = run_end.front(c.x[:, 2], vol / A0, w, np.c_[I, J], mouth); hist.append((t, front, c.x[:, 2].max(), len(p) - n0, p.max(), w.max(), vol.sum(), ext, plated, dt, (bv(f.phi[f.bot], P.I0_BULK)[0]).mean(), pl.sum() / dt / VF, r[k] if k >= 0 else 0., (c.face[n0:] >= 0).sum()))
+        p, vol = pn, vn; t += dt; ext += dx; plated += pl.sum(); steps += 1; w = np.maximum(C @ p, 0); wf = 2 / (1 / np.maximum(w[I], WMIN) + 1 / np.maximum(w[J], WMIN)); s_ = wf * abs(p[I] - p[J]) / (2e6 / np.sqrt(3) * strong(wf) * dist); q_ = abs(flow(wf, p[I] - p[J], dist, edge)[0]) * dt; o_ = s_ > SET['top']; over += o_.sum(), len(o_), q_[o_].sum(), q_.sum(); front = run_end.front(c.x[:, 2], vol / A0, w, np.c_[I, J], mouth); hist.append((t, front, c.x[:, 2].max(), len(p) - n0, p.max(), w.max(), vol.sum(), ext, plated, dt, (bv(f.phi[f.bot], P.I0_BULK)[0]).mean(), pl.sum() / dt / VF, r[k] if k >= 0 else 0., (c.face[n0:] >= 0).sum()))
         if steps % 8 == 0: snaps.append((t, len(p), (vol / A0).astype('f4'), p.astype('f4'), w.astype('f4')))
         if log and steps % 200 == 0: log('%5d steps %4d patches  t %.0f s  Li %.1f crack %.1f um  highest pressure %.0f MPa  thickest Li %.0f nm  %d ways  %.0f s' % (steps, len(p), t, front * 1e6, c.x[:, 2].max() * 1e6, p.max() / 1e6, (vol / A0).max() * 1e9, len(c.cx), time.time() - t0))
-        if k >= 0 and r[k] >= .97:
+        if k >= 0 and r[k] >= SET['accept']:
+            if first: tb += [t]; why = 'first'; break
             go = [k]
             for j in np.argsort(-r)[1:40]:
-                if len(go) < 5 and r[j] >= .97 and all(np.linalg.norm(c.px[j] - c.px[q]) > 4 * d for q in go): go.append(j)
+                if len(go) < SET['events'] and r[j] >= SET['accept'] and all(np.linalg.norm(c.px[j] - c.px[q]) > 4 * d for q in go): go.append(j)
             m = c.open(go, sn); tb += [t] * m; vol = np.r_[vol, np.zeros(m)]; p = np.r_[p, np.zeros(m)]; C, Gn, I, J, dist, mouth, A0 = refresh(); i0 = react(c.face); dt = max(dt * .3, 1e-4)
             if len(p) - n0 >= nmax: break
         else: dt *= (1.6 if it < 10 else 1.) if k < 0 or r[k] < .8 else 1.2
         if c.x[:, 2].max() > stop: why = 'crossed' if stop >= g.H - .8 * d else 'depth'; break
         if time.time() - t0 > wall: why = 'computer time'; break
-        if t > tmax * slow or dt > (400 if not tb else 1500) * slow: why = 'arrested'; break
-    w = np.maximum(C @ p, 0); snaps.append((t, len(p), (vol / A0).astype('f4'), p.astype('f4'), w.astype('f4'))); new = slice(n0, None); return dict(hist=np.array(hist), x=c.x, n=c.n, u=c.u, face=c.face, area=c.A, tb=np.array(tb), n0=n0, why=why, volt=volt, snaps=np.array(snaps, dtype=object), secs=time.time() - t0, balance=(vol.sum() + ext - plated) / max(plated, 1e-30), share=(c.face[new] >= 0).mean() if len(c.x) > n0 else np.nan, bad=c.bad, tried=np.array(c.tried), fails=fails, d=d)
+        if t > tmax * slow or dt > (400 if not tb else 1500) * slow:      # looks finished: end only if the lithium really stands still (before 1 Jan 2027 the run ended here in any case)
+            if t > 50 * tmax * slow or run_end.ended('arrested', np.array(hist[-40:]), len(tb)) != 'unresolved': why = 'arrested'; break
+            dt = min(dt, max(t / 5, 400 * slow))
+    w = np.maximum(C @ p, 0); snaps.append((t, len(p), (vol / A0).astype('f4'), p.astype('f4'), w.astype('f4'))); new = slice(n0, None); return dict(hist=np.array(hist), x=c.x, n=c.n, u=c.u, face=c.face, area=c.A, tb=np.array(tb), n0=n0, why=why, volt=volt, snaps=np.array(snaps, dtype=object), secs=time.time() - t0, balance=(vol.sum() + ext - plated) / max(plated, 1e-30), share=(c.face[new] >= 0).mean() if len(c.x) > n0 else np.nan, bad=c.bad, tried=np.array(c.tried), fails=fails, d=d, deep=c.x[:, 2].max(), over=over, rounds=f.rounds, charge=f.worst)
 if __name__ == '__main__':
     if sys.argv[1] == 'check': check(); sys.exit()
     G_, v, sd, out = float(sys.argv[1]), float(sys.argv[2]), int(sys.argv[3]), sys.argv[4]; d = float(sys.argv[5]) * 1e-6 if len(sys.argv) > 5 else .7e-6; g = Grains(sd, G_, L=float(os.environ.get('WIDTH', 40)) * 1e-6); st, size = flaw(g, d, count=int(os.environ.get('FLAWS', 1))); print('%d boundaries; flaws as large as half discs of radius %s um, %d patches, %.1f um deep' % (len(g.polys), np.round(np.array(size) * 1e6, 1), len(st[0]), st[0][:, 2].max() * 1e6), flush=True)

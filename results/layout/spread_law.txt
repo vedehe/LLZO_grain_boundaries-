@@ -1,0 +1,4 @@
+random  4 um, 8 structures: ln(ratio) [-0.014 -0.103 -0.324], exponent 1.80 (1.30 to 2.40)
+random  6 um, 8 structures: ln(ratio) [-0.014 -0.095 -0.323], exponent 1.85 (1.45 to 2.45)
+path    4 um, 8 structures: ln(ratio) [-0.177 -0.404 -0.69 ], exponent 0.90 (0.80 to 1.00)
+path    6 um, 8 structures: ln(ratio) [-0.18  -0.424 -0.781], exponent 0.95 (0.85 to 1.10)

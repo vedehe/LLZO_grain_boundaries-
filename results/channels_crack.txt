@@ -1,0 +1,7 @@
+# channels_crack.py depth_um current_mA_cm2 structure Li_law ...
+300 0.4 0 bulk+D0  front 6.8 um, pressure 244 MPa (highest so far 276);  released / needed: closed boundary of 2.65 J/m2 0.57 (upper tenth of places 0.25), grain 0.33;  cracks at 324 MPa;  284 patches, 284 with Li; strip factor 0.36; computer time
+300 0.4 0 indent+D1  front 19.6 um, pressure 349 MPa (highest so far 353);  released / needed: closed boundary of 2.65 J/m2 2.28 (upper tenth of places 1.43), grain 1.41;  cracks at 231 MPa;  832 patches, 770 with Li; strip factor 0.36; short
+300 0.4 1 bulk+D0  front 6.7 um, pressure 253 MPa (highest so far 289);  released / needed: closed boundary of 2.65 J/m2 0.89 (upper tenth of places 0.52), grain 0.51;  cracks at 268 MPa;  502 patches, 502 with Li; strip factor 0.36; computer time
+300 0.4 1 indent+D1  front 19.6 um, pressure 348 MPa (highest so far 362);  released / needed: closed boundary of 2.65 J/m2 2.61 (upper tenth of places 1.54), grain 1.24;  cracks at 215 MPa;  362 patches, 343 with Li; strip factor 0.36; short
+300 0.4 2 bulk+D0  front 7.1 um, pressure 242 MPa (highest so far 273);  released / needed: closed boundary of 2.65 J/m2 1.14 (upper tenth of places 0.65), grain 0.63;  cracks at 227 MPa;  406 patches, 389 with Li; strip factor 0.36; computer time
+300 0.4 2 indent+D1  front 19.8 um, pressure 353 MPa (highest so far 354);  released / needed: closed boundary of 2.65 J/m2 2.05 (upper tenth of places 1.73), grain 1.02;  cracks at 247 MPa;  771 patches, 731 with Li; strip factor 0.36; short

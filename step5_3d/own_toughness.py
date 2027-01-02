@@ -8,12 +8,20 @@ import os, sys; H = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [
 import numpy as np; R = os.path.join(H, '..', 'results'); FILE = R + '/own_toughness.txt'; CASES = {(0., 'random', 2.65): 'all boundaries alike', (.25, 'random', 2.65): 'spread 25 %, random', (.5, 'random', 2.65): 'spread 50 %, random', (.5, 'upright', 2.65): 'spread 50 %, weak ones upright', (.5, 'flat', 2.65): 'spread 50 %, weak ones flat', (0., 'random', 1.8): 'all alike, but 1.8 J/m²'}
 def one(g, volt, flaw, wall=900):
     """one run: did it grow past 9 um; time (s) at 6 and 8.5 um; share of the new crack on boundaries; mean energy of the boundaries it broke; new patches at 8.5 um"""
-    import through_grains as T; o = T.run(g, volt / 1e3, flaw, .7e-6, stop=9.1e-6, wall=wall); h = o['hist']; f = o['face'][o['n0']:]; b = f[f >= 0]; t = [h[np.argmax(h[:, 2] >= z), 0] if (h[:, 2] >= z).any() else np.nan for z in (6e-6, 8.5e-6)]
-    return o['why'] == 'depth' or h[-1, 2] >= 8.95e-6, *t, (f >= 0).mean() if len(f) else np.nan, (g.gamma * g.own[b]).mean() if len(b) else np.nan, h[np.argmax(h[:, 2] >= 8.5e-6), 3] if (h[:, 2] >= 8.5e-6).any() else np.nan
+    import through_grains as T, run_end as E; o = T.run(g, volt / 1e3, flaw, .7e-6, stop=9.1e-6, wall=wall); h = o['hist']; f = o['face'][o['n0']:]; b = f[f >= 0]; t = [h[np.argmax(h[:, 2] >= z), 0] if (h[:, 2] >= z).any() else np.nan for z in (6e-6, 8.5e-6)]
+    return E.outcome(o['why'], h, len(f), o['deep'], 8.95e-6), *t, (f >= 0).mean() if len(f) else np.nan, (g.gamma * g.own[b]).mean() if len(b) else np.nan, h[np.argmax(h[:, 2] >= 8.5e-6), 3] if (h[:, 2] >= 8.5e-6).any() else np.nan
 def find(seed, spread, order, volt=65., gamma=2.65):
-    import through_grains as T, patch_size as S; flaw = S.common_flaw(T.Grains(seed, 2.65, L=40e-6))[.7]; g = T.Grains(seed, gamma, L=40e-6, between=spread, order=order); up = one(g, volt, flaw)[0]; st = -5 if up else 5
-    while one(g, volt + st, flaw)[0] == up and 5 < volt < 300: volt += st
-    lo, hi = (volt + st, volt) if up else (volt, volt + st); q = one(g, 90., flaw); print('structure spread order gamma  stops grows  at 90 mV: t(6 um) t(8.5 um) share_on_boundaries energy_broken patches\n%d %g %s %g  %g %g  %.1f %.1f %.3f %.3f %.0f' % (seed, spread, order, gamma, lo, hi, *q[1:]))
+    import through_grains as T, patch_size as S; flaw = S.common_flaw(T.Grains(seed, 2.65, L=40e-6))[.7]; g = T.Grains(seed, gamma, L=40e-6, between=spread, order=order); lo, hi = bracket(lambda v: one(g, v, flaw)[0], volt); q = one(g, 90., flaw); print('structure spread order gamma  stops grows  at 90 mV: t(6 um) t(8.5 um) share_on_boundaries energy_broken patches\n%d %g %s %g  %g %g  %.1f %.1f %.3f %.3f %.0f' % (seed, spread, order, gamma, lo, hi, *q[1:]))
+def bracket(f, volt, st=5.):
+    """highest voltage that stopped and lowest that grew.  An open run (cut off, not converged) sets neither: the search goes round it and the bracket stays wider"""
+    lo, hi, seen = 0., np.inf, {}
+    while 5 < volt < 300 and hi - lo > st + 1e-9:
+        seen[volt] = f(volt)
+        if seen[volt] == 'open': print('%g mV is open and sets no limit' % volt)
+        if seen[volt] == 'grew': hi = min(hi, volt)
+        if seen[volt] == 'stopped': lo = max(lo, volt)
+        up = hi < np.inf and lo == 0; volt = (min(seen) - st if up else max(seen) + st) if not (lo and hi < np.inf) else next((v for v in np.arange(lo + st, hi, st) if v not in seen), np.nan)
+    return lo, hi
 def ci(x):
     from scipy.stats import t; x = np.asarray(x, float); e = t.ppf(.975, len(x) - 1) * x.std(ddof=1) / np.sqrt(len(x)); return x.mean(), x.mean() - e, x.mean() + e
 def table():

@@ -13,7 +13,7 @@ usage: net_dendrite.py Gamma spread voltage(mV) seed out.npz [plane]        plan
 """
 import os, sys, time; H_ = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.join(H_, d) for d in ('..', '../step1_structure', '../step2_physics', '../step3_flaw', '../step4_growth')]
 import numpy as np, parameters as P, run_end, scipy.sparse as sp; from scipy.spatial import Voronoi, cKDTree; from scipy.sparse.linalg import cg
-EP = P.E_LLZO / (1 - P.NU_LLZO**2); MU = P.E_LLZO / 2 / (1 + P.NU_LLZO); LAM = 2 * MU * P.NU_LLZO / (1 - 2 * P.NU_LLZO); VF = P.V_LI / P.F; fRT = P.F / (P.R * P.T); KAPPA = .028; M_CREEP = 6.6; A_CREEP = .01; WMIN = .3e-9; BETA = lambda d: np.interp(d, [.35e-6, .5e-6, .7e-6], [2.41, 2.67, 3.08])   # K^2 = BETA (stress of the next patch)^2 d, so that a growing half disc needs the pressure of theory (was 5.0 until 29 Dec 2026: cracks broke at 0.72 of it)
+EP = P.E_LLZO / (1 - P.NU_LLZO**2); MU = P.E_LLZO / 2 / (1 + P.NU_LLZO); LAM = 2 * MU * P.NU_LLZO / (1 - 2 * P.NU_LLZO); VF = P.V_LI / P.F; fRT = P.F / (P.R * P.T); KAPPA = .028; M_CREEP = 6.6; A_CREEP = .01; WMIN = float(os.environ.get('WMIN', .3)) * 1e-9; BETA = lambda d: np.interp(d, [.35e-6, .5e-6, .7e-6], [2.41, 2.67, 3.08])   # K^2 = BETA (stress of the next patch)^2 d, so that a growing half disc needs the pressure of theory (was 5.0 until 29 Dec 2026: cracks broke at 0.72 of it)
 def kernel(x, m, y, n, d):
     """normal stress on planes m at x, from unit opening volume (opening x area) on planes n at y"""
     nu = P.NU_LLZO; r = x[:, None] - y[None]; R2 = np.maximum((r**2).sum(-1), (.9 * d)**2); R3 = R2**-1.5; R5 = R3 / R2; R7 = R5 / R2; s = np.einsum('ijk,jk->ij', r, n); q = np.einsum('ijk,ik->ij', r, m); g = m @ n.T; al = 1 / (16 * np.pi * MU * (1 - nu)); c = 2 - 4 * nu
@@ -84,20 +84,30 @@ def extra_flow(w, dist, edge): return DIFF * edge * w * D_LI * P.V_LI / (P.R * P
 def flow(w, dp, dist, edge, size=1.):
     n = 1 / M_CREEP; g0 = np.sqrt(3) * A_CREEP; k = size * strong(w) * 1e6 / np.sqrt(3); s = np.minimum(w * abs(dp) / (2 * k * dist), 1e6); c = edge * w**2 / 2 * n / (2 * n + 1) * g0; z = extra_flow(w, dist, edge); return c * s**M_CREEP * np.sign(dp) + z * dp, c * M_CREEP * s**(M_CREEP - 1) * w / (2 * k * dist) + z
 def bv(eta, i0): s = np.clip(.5 * fRT * eta, -30, 30); return 2 * i0 * np.sinh(s), i0 * fRT * np.cosh(s)
+TOL = 1e-4
+class NoField(Exception): pass
+def linear(A, r):
+    """A x = r by conjugate gradients; a failure is an error, never passed on in silence"""
+    x, info = cg(A, r, rtol=1e-2, maxiter=20000, M=sp.diags(1 / A.diagonal()))
+    if info: raise NoField('linear solver: %d' % info)
+    return x
 class Field:
     """ion potential in the LLZO on a grid; Li at 0 V, counter side at `volt`"""
     def __init__(self, m, volt):
         self.ny = ny = m.get('ny', 20); self.h = h = m['L'] / ny; self.nx = nx = int(round(m.get('Lx', m['L']) / h)); kap = m.get('kappa', KAPPA); self.nz = nz = int(round(m['H'] / h)); self.volt = volt; N = nx * ny * nz; id_ = np.arange(N).reshape(nx, ny, nz); r, c = [], []
         for a, b in ((id_[1:], id_[:-1]), (id_[:, 1:], id_[:, :-1]), (id_[:, :, 1:], id_[:, :, :-1])): r.append(a.ravel()); c.append(b.ravel())
         r, c = np.concatenate(r), np.concatenate(c); g = kap * h; R = m.get('sheets'); ax = np.repeat([0, 1, 2], [(nx - 1) * ny * nz, nx * (ny - 1) * nz, nx * ny * (nz - 1)]); R = np.zeros((N, 3)) if R is None else self.sheets(*R)      # resistance that grain boundaries add in every cell, as a share of the grain's own
-        W = sp.csr_matrix((g / (1 + (R[r, ax] + R[c, ax]) / 2), (r, c)), (N, N)); W = W + W.T; top = id_[:, :, -1].ravel(); self.bot = id_[:, :, 0].ravel(); D = np.asarray(W.sum(1)).ravel(); gt = 2 * g / (1 + R[top, 2]); D[top] += gt; self.b0 = np.zeros(N); self.b0[top] = gt * volt; self.A = sp.diags(D) - W; self.phi = np.full(N, volt); j = np.minimum((m['x'] / h).astype(int), [nx - 1, ny - 1, nz - 1]); self.cell = id_[j[:, 0], j[:, 1], j[:, 2]]
+        W = sp.csr_matrix((g / (1 + (R[r, ax] + R[c, ax]) / 2), (r, c)), (N, N)); W = W + W.T; top = id_[:, :, -1].ravel(); self.bot = id_[:, :, 0].ravel(); D = np.asarray(W.sum(1)).ravel(); gt = 2 * g / (1 + R[top, 2]); D[top] += gt; self.b0 = np.zeros(N); self.b0[top] = gt * volt; self.A = sp.diags(D) - W; self.phi = np.full(N, volt); self.rounds, self.worst = 0, 0.; j = np.minimum((m['x'] / h).astype(int), [nx - 1, ny - 1, nz - 1]); self.cell = id_[j[:, 0], j[:, 1], j[:, 2]]
     def sheets(self, x, n, area, res):
         """thin resistive boundaries spread over the cells they lie in: points x with normals n and areas, res = extra resistance of the boundary (ohm m2) times the conductivity of the grain (S/m).  Current across the boundary feels it, current along the boundary does not"""
         j = np.minimum((x / self.h).astype(int), [self.nx - 1, self.ny - 1, self.nz - 1]); c = (j[:, 0] * self.ny + j[:, 1]) * self.nz + j[:, 2]; return np.stack([np.bincount(c, res * area * n[:, k]**2, self.nx * self.ny * self.nz) for k in range(3)], 1) / self.h**3
     def update(self, act, p, area, i0):
-        for _ in range(2):
-            ph = self.phi; ib, gb = bv(ph[self.bot], P.I0_BULK); ic, gc = bv(ph[self.cell[act]] - p * VF, i0); J = np.zeros(len(ph)); S = J.copy(); np.add.at(S, self.bot, ib * self.h**2); np.add.at(J, self.bot, gb * self.h**2); np.add.at(S, self.cell[act], 2 * ic * area); np.add.at(J, self.cell[act], 2 * gc * area); A = self.A + sp.diags(J); self.phi = cg(A, self.b0 - S + J * ph, x0=ph, rtol=1e-6, M=sp.diags(1 / A.diagonal()))[0]
-        return self.phi[self.cell[act]]
+        """potential for which the current that enters the LLZO equals the current that reacts, in every cell: Newton steps until the sum of all mismatches is below TOL of the current.  Until 1 Jan 2027 there were always two rounds, which was not enough at low conductivity"""
+        for k in range(200):
+            ph = self.phi; ib, gb = bv(ph[self.bot], P.I0_BULK); ic, gc = bv(ph[self.cell[act]] - p * VF, i0); J = np.zeros(len(ph)); S = J.copy(); np.add.at(S, self.bot, ib * self.h**2); np.add.at(J, self.bot, gb * self.h**2); np.add.at(S, self.cell[act], 2 * ic * area); np.add.at(J, self.cell[act], 2 * gc * area); r = self.b0 - self.A @ ph - S; e = abs(r).sum() / max(abs(S).sum(), 1e-30)
+            if e < TOL: self.rounds = max(self.rounds, k); self.worst = max(self.worst, e); return ph[self.cell[act]]
+            A = self.A + sp.diags(J); self.phi = ph + np.clip(linear(A, r), -.1, .1)
+        raise NoField('the electric field does not converge: mismatch %.1e' % e)
 def run(m, volt=.1, flaw=6e-6, roots=1, size=1., nmax=1500, tmax=2e4, log=None, seed=0, stop_top=True, wall=None):
     x, nr, d, AA = m['x'], m['n'], m['d'], m['area']; N = len(x); SF = m.get('self', np.full(N, SELF / d)); nb = sp.csr_matrix((np.ones(2 * len(m['pairs'])), (m['pairs'].T.ravel(), m['pairs'][:, ::-1].T.ravel())), (N, N)); edge = d / np.sqrt(3); mouthz = .75 * d; rng = np.random.default_rng(seed); f = Field(m, volt)
     # starting flaws: Li-filled half discs in the boundaries that meet the electrode
@@ -147,7 +157,9 @@ def run(m, volt=.1, flaw=6e-6, roots=1, size=1., nmax=1500, tmax=2e4, log=None, 
     lastion = 0
     while True:
         w = np.maximum(C @ p, 0); fill = np.where(p > 0, 1., np.clip(vol / np.maximum(w * A0, 1e-30), 0, 1)); near = np.zeros(len(act)); np.maximum.at(near, I, fill[J]); np.maximum.at(near, J, fill[I]); near[mouth] = 1; wl = A0 * np.clip(fill + 1e-3 * near, 0, 1)
-        if steps % 5 == 0 or lastion != len(act): eta = f.update(act, p, wl, i0); lastion = len(act)
+        if steps % 5 == 0 or lastion != len(act):
+            try: eta = f.update(act, p, wl, i0); lastion = len(act)
+            except NoField: why = 'field'; break
         while True:
             pn, vn, good, dx, pl, it = implicit(dt, p, vol, eta, wl)
             if good:

@@ -10,6 +10,9 @@ Material: undoped Li7La3Zr2O12 (LLZO), as in both papers. (The earlier Ta-doped 
 To grow a crack that may cut through grains, give the word cut, boundary energy, voltage and structure number: `python see_the_3d_dendrite.py cut 2.65 80 1` (about 5 minutes).
 `python see_the_dendrite.py` shows the growth in a cross-section, with cracking.
 What these steps calculate, and a correction to the lattice of steps 2 and 3: `step5_3d/README.md`.
+Machine learning on top of the 3D runs (which inputs matter, and what published data say about the boundary energy): `step6_uncertainty/README.md`. `cd step6_uncertainty` and `python figures.py` redraws its figures.
+
+Does the place of the weak boundaries matter, at the same set of energies? `step7_layout/README.md`, figure `results/step7_layout.png`, runs in `results/layout`.
 
 ## See the first models
 Open `see_the_model.py` in VS Code and press Run, or in a terminal in this folder: `python see_the_model.py`
@@ -41,7 +44,7 @@ If a package is missing: `pip install numpy scipy matplotlib`
 
 **Why the first crack came at 1.1 h.** `generalized_model.py` pushes the LLZO up as a sharp step at boundary edges, so one lattice element takes the whole step and the time depends on the mesh (0.57, 1.08, 1.86 h for 2.5, 5, 10 nm). `why_first_crack_is_early.py` (about 2 minutes) repeats it with the smooth bump of `localized_model.py`: 3.19 and 3.29 h for 2.5 and 5 nm. `figure_first_crack.py` draws `results/first_crack_time.png`. The dendrite runs in `results/dendrite_runs` still use the sharp step.
 
-**These times are not predictions.** They depend on the breaking energy of a 5 nm element, which was chosen. `crack_without_flaw.py` (3 minutes) shows why: Li plating faster at a boundary pulls the LLZO with 2.4 MPa at most (Li yield 0.7 MPa), about 3900 times less than the 9.4 GPa the boundary holds. Even Li of 100 MPa yield gives 277 MPa. A crack needs a flaw to start from, as in steps 3 to 5.
+**These times are not predictions.** They depend on the breaking energy of a 5 nm element, which was chosen. `crack_without_flaw.py` (3 minutes) shows why: Li plating faster at a boundary pulls the LLZO with 2.4 MPa at most (Li yield 0.7 MPa), about 3900 times less than the 9.4 GPa the boundary holds. Even Li of 100 MPa yield gives 277 MPa. A crack needs a flaw to start from, as in steps 3 to 5. Times that do start from a flaw: 1 to 19 minutes at 0.1 to 0.4 mA/cm2 for flaws of 100 to 400 um, never below the critical current (`step5_3d/large_flaw.py`, 1 Jan 2027).
 
 Run: `python step2_physics/localized_model.py`, then `python step2_physics/generalized_model.py 88 0 0.7` (grain size in nm, structure number, Li yield strength in MPa).
 
@@ -57,7 +60,7 @@ Run: `python step2_physics/localized_model.py`, then `python step2_physics/gener
 - The stress effect of Eq. 4 is NOT passed to the dendrite runs: the size in [B20] could not be reproduced (see below).
 
 ## Needs
-numpy, scipy, matplotlib. For the atomic part also `pip install lammps ase`. FEniCSx is not needed.
+numpy, scipy, matplotlib. For the atomic part also `pip install lammps ase`, for `step5_3d/surface_crack.py` also `pip install cutde`. FEniCSx is not needed.
 
 ## Results so far
 | check | this model | paper |

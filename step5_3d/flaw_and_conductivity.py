@@ -4,9 +4,9 @@ usage:  flaw_and_conductivity.py                             tables and results/
 A run counts as grown when the crack gets 4 um deeper than the flaw (1.5 um with 0.35 um patches; no run that stopped with 4 um flaws had grown more than 1 um).  Flaw depths are those asked for; the real ones are up to 0.7 um less because the flaw follows the boundaries."""
 import os, sys; H = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [H, os.path.join(H, '..')]
 import numpy as np; R = os.path.join(H, '..', 'results'); TWO = (2.65, 5.3)
-def grow(G, volt, seed, size, kappa=.03, d=.7, wall=2400):
-    import through_grains as T; g = T.Grains(seed, G, L=40e-6); st, _ = T.flaw(g, d * 1e-6, size=size * 1e-6); slow = 1 if kappa >= .03 else 1 + 22e-6 / kappa * T.P.I0_GB / .0257
-    o = T.run(g, volt / 1e3, st, d * 1e-6, kappa=kappa, wall=wall, stop=st[0][:, 2].max() + (4e-6 if d > .5 else 1.5e-6), slow=slow); print('%.2f J/m2 %g mV structure %d, flaw %g um, %g S/m: %s, crack %.1f um deep, first crack step after %.0f s, highest Li pressure %.0f MPa' % (G, volt, seed, size, kappa, 'grows' if o['why'] == 'depth' else o['why'], o['hist'][-1, 2] * 1e6, o['tb'][0] if len(o['tb']) else np.nan, o['hist'][:, 4].max() / 1e6)); return o
+def grow(G, volt, seed, size, kappa=.03, d=.7, wall=2400, far=4e-6):
+    import through_grains as T, run_end as E; g = T.Grains(seed, G, L=40e-6); st, _ = T.flaw(g, d * 1e-6, size=size * 1e-6); slow = 1 if kappa >= .03 else 1 + 22e-6 / kappa * T.P.I0_GB / .0257
+    o = T.run(g, volt / 1e3, st, d * 1e-6, kappa=kappa, wall=wall, stop=st[0][:, 2].max() + far - 1e-9, slow=slow); end = E.outcome(o['why'], o['hist'], len(o['tb']), o['deep'] - st[0][:, 2].max(), far - 1e-8); print('%.2f J/m2 %g mV structure %d, flaw %g um, %g S/m: %s, crack %.1f um deep, first crack step after %.0f s, highest Li pressure %.0f MPa' % (G, volt, seed, size, kappa, end if end != 'open' else 'open, says nothing (%s)' % o['why'], o['deep'] * 1e6, o['tb'][0] if len(o['tb']) else np.nan, o['hist'][:, 4].max() / 1e6)); return o
 def table(name, top=None):
     """mean over the structures that have both energies"""
     B = np.loadtxt(R + '/' + name, ndmin=2); out = {}
@@ -26,5 +26,5 @@ if __name__ == '__main__':
             for q in x: a.plot([q] * len(D[q][0]), D[q][0][:, j], 'o', color=C[j], ms=4, alpha=.4, mew=0)
             for q in D:
                 if q not in x: v = D[q][1][:, j].min(); a.plot(q, v, '^', color=C[j], ms=9); a.annotate('above %.0f mV' % v, (q, v), (10, -2), textcoords='offset points', color=INK, va='center')
-        a.set_ylabel('starting voltage (mV)'); a.legend(frameon=False)
+        a.set_ylabel('growth voltage (mV)'); a.legend(frameon=False)
     ax[0].set(xlabel='flaw depth (µm)', ylim=(0, None)); ax[0].set_title('a  Shallow flaws need far more voltage', loc='left', fontweight='bold', fontsize=11); ax[1].set(xscale='log', yscale='log', xlabel='conductivity of LLZO (S/m)', yticks=[50, 100, 200, 500, 1000], yticklabels=['50', '100', '200', '500', '1000']); ax[1].axvline(1.1e-5, color=INK, lw=1, ls=':'); ax[1].text(1.25e-5, 58, '2020 paper\n(undoped)', color=INK, fontsize=9); ax[1].axvspan(.02, .1, color='#e8e7e3', zorder=0); ax[1].text(.0185, 900, 'doped LLZO', color=INK, fontsize=9, ha='right', va='center'); ax[1].minorticks_off(); ax[1].set_title('b  5 µm flaw: conductivity', loc='left', fontweight='bold', fontsize=11); fig.tight_layout(); fig.savefig(R + '/step5_flaw_and_conductivity.png', dpi=130)
